@@ -53,7 +53,12 @@
       .then(function (res) {
         return res.text().then(function (text) {
           var data = null;
-          try { data = text ? JSON.parse(text) : null; } catch (e) { data = { message: text }; }
+          try { data = text ? JSON.parse(text) : null; } catch (e) {
+            // Not JSON (e.g. a host without the API, like GitHub Pages, answers with an HTML error page):
+            // never show that HTML to the visitor
+            var t = window.AF_I18N ? window.AF_I18N.t : null;
+            data = { message: t ? t('js.network') : 'We could not connect to the server. Please try again later.' };
+          }
           if (!res.ok) {
             throw new ApiError((data && data.message) || 'Request failed', res.status, data && data.errors);
           }

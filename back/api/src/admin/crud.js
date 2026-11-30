@@ -14,7 +14,14 @@ const HTML_OPTIONS = {
   allowedSchemes: ['https', 'http', 'mailto', 'tel'],
   allowedSchemesAppliedToAttributes: ['href', 'src'],
 };
-const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+// Short formatted texts (team bios): paragraphs, bold, italic, links and line breaks only
+const RICHTEXT_OPTIONS = {
+  allowedTags: ['p', 'br', 'strong', 'em', 'b', 'i', 'a'],
+  allowedAttributes: { a: ['href', 'target', 'rel'] },
+  allowedSchemes: ['https', 'http', 'mailto', 'tel'],
+  transformTags: { b: 'strong', i: 'em' },
+};
+const SLUG_RE =/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MEDIA_RE = /^(uploads|img|assets)\/[A-Za-z0-9_\-./]+$/;
 const WRITABLE = (f) => f.type !== 'readonly';
@@ -39,6 +46,15 @@ async function normalize(field, raw) {
       return { value: v };
     case 'html':
       return { value: sanitizeHtml(String(v), HTML_OPTIONS) };
+    case 'richtext': {
+      v = sanitizeHtml(String(v), RICHTEXT_OPTIONS).replace(/&nbsp;/g, ' ').replace(/<p>(\s|<br\s*\/?>)*<\/p>/g, '').trim();
+      if (!v.replace(/<[^>]+>/g, '').trim()) {
+        if (field.required) return { error: 'Campo obligatorio.' };
+        return { value: null };
+      }
+      if (tooLong(v)) return { error: `Máximo ${field.max} caracteres.` };
+      return { value: v };
+    }
     case 'slug':
       v = String(v).toLowerCase();
       if (!SLUG_RE.test(v)) return { error: 'Use minúsculas, números y guiones (ej. mi-entrada).' };
@@ -117,9 +133,14 @@ async function buildValues(resource, body, { isCreate }) {
 /** Fields returned to SAW (never password hashes). */
 const readableColumns = (resource) => ['id', ...resource.fields.filter((f) => f.type !== 'password').map((f) => f.name)];
 
+/** A resource can be limited to part of its table (e.g. editors only see client / uploader users) */
+const scopeOf = (resource) => (resource.scope ? { sql: resource.scope.sql, params: resource.scope.params || [] } : { sql: '', params: [] });
+const andScope = (resource) => { const s = scopeOf(resource); return { sql: s.sql ? ' AND ' + s.sql : '', params: s.params }; };
+
 function whereFromQuery(resource, query) {
-  const where = [];
-  const params = [];
+  const sc = scopeOf(resource);
+  const where = sc.sql ? [sc.sql] : [];
+  const params = [...sc.params];
   const q = typeof query.q === 'string' ? query.q.trim().slice(0, 100) : '';
   if (q && resource.search) {
     where.push('(' + resource.search.map((c) => `\`${c}\` LIKE ?`).join(' OR ') + ')');
@@ -161,7 +182,8 @@ async function list(resource, query) {
 
 async function get(resource, id) {
   const cols = readableColumns(resource).map((c) => `\`${c}\``).join(', ');
-  const row = await db.queryOne(`SELECT ${cols} FROM \`${resource.table}\` WHERE id = ?`, [id]);
+  const sc = andScope(resource);
+  const row = await db.queryOne(`SELECT ${cols} FROM \`${resource.table}\` WHERE id = ?${sc.sql}`, [id, ...sc.params]);
   if (!row) throw new HttpError(404, 'Registro no encontrado.');
   return row;
 }
@@ -173,9 +195,9 @@ function dbError(err) {
   return err;
 }
 
-async function create(resource, body) {
+async function create(resource, body, ctx = {}) {
   if (resource.readOnly || resource.noCreate) throw new HttpError(405, 'Este apartado no permite crear registros.');
-  const values = { ...(resource.defaults ? resource.defaults() : {}), ...(await buildValues(resource, body, { isCreate: true })) };
+  const values = { ...(await buildValues(resource, body, { isCreate: true })), ...(resource.defaults ? resource.defaults(ctx) : {}) };
   if (resource.beforeSave) resource.beforeSave(values, { isCreate: true });
   const cols = Object.keys(values);
   try {
@@ -189,7 +211,8 @@ async function create(resource, body) {
 
 async function update(resource, id, body) {
   if (resource.readOnly) throw new HttpError(405, 'Este apartado es de solo lectura.');
-  await get(resource, id); // 404 if missing
+  const current = await get(resource, id); // 404 if missing
+  if (resource.locked && resource.locked(current)) throw new HttpError(403, resource.locked(current));
   const values = await buildValues(resource, body, { isCreate: false });
   if (resource.beforeSave) resource.beforeSave(values, { isCreate: false });
   const cols = Object.keys(values);
@@ -206,6 +229,10 @@ async function update(resource, id, body) {
 
 async function remove(resource, id) {
   if (resource.readOnly) throw new HttpError(405, 'Este apartado es de solo lectura.');
+  if (resource.scope || resource.locked) {
+    const current = await get(resource, id); // also enforces the scope
+    if (resource.locked && resource.locked(current)) throw new HttpError(403, resource.locked(current));
+  }
   try {
     const result = await db.query(`DELETE FROM \`${resource.table}\` WHERE id = ?`, [id]);
     if (!result.affectedRows) throw new HttpError(404, 'Registro no encontrado.');

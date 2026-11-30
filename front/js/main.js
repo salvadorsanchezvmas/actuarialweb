@@ -408,25 +408,30 @@
     var valid = true;
     AF.$$('input, select, textarea', form).forEach(function (input) {
       if (input.type === 'hidden' || input.classList.contains('hp-input')) return;
-      var msg = '';
-      if (input.type === 'checkbox') {
-        if (input.required && !input.checked) msg = messages.consent;
-      } else {
-        var v = input.value || '';
-        if (input.required && !validators.required(v)) msg = messages.required;
-        else if (input.type === 'email' && !validators.email(v)) msg = messages.email;
-        else if (input.type === 'tel' && !validators.phone(v)) msg = messages.phone;
-      }
+      var msg = fieldMessage(input);
       setFieldError(input, msg);
       if (msg && valid) { valid = false; input.focus(); }
     });
     return valid;
   }
 
+  /** Error message for one field ('' when it is valid) */
+  function fieldMessage(input) {
+    if (input.type === 'checkbox') return input.required && !input.checked ? messages.consent : '';
+    var v = input.value || '';
+    if (input.required && !validators.required(v)) return messages.required;
+    if (input.type === 'email' && !validators.email(v)) return messages.email;
+    if (input.type === 'tel' && !validators.phone(v)) return messages.phone;
+    if (input.hasAttribute('data-date-input')) return AF.dates.check(v);
+    return '';
+  }
+
   function serialize(form) {
     var data = {};
     new FormData(form).forEach(function (value, key) { data[key] = typeof value === 'string' ? value.trim() : value; });
     AF.$$('input[type="checkbox"]', form).forEach(function (c) { data[c.name] = c.checked; });
+    // Dates are typed/shown as MM/DD/YYYY; the API expects YYYY-MM-DD
+    AF.$$('[data-date-input]', form).forEach(function (i) { var d = AF.dates.parse(i.value); data[i.name] = d ? AF.dates.iso(d) : ''; });
     return data;
   }
 
@@ -463,7 +468,8 @@
     var submit = AF.$('[type="submit"]', form);
 
     AF.$$('input, select, textarea', form).forEach(function (input) {
-      input.addEventListener('blur', function () { if (input.getAttribute('aria-invalid') === 'true') validateForm(form); });
+      // After a failed send, leaving a marked field re-checks only that field (focus stays where the visitor put it)
+      input.addEventListener('blur', function () { if (input.getAttribute('aria-invalid') === 'true') setFieldError(input, fieldMessage(input)); });
     });
 
     form.addEventListener('submit', function (e) {
@@ -495,6 +501,191 @@
     });
   });
 
+  /* ==========================================================================
+     Date field (contact form, client request Nov 2026): always MM/DD/YYYY, with a
+     calendar pop-up. The API still receives YYYY-MM-DD (see serialize()).
+     Markup: <div class="datefield" data-datepicker><input data-date-input …><button class="datefield__btn" …></div>
+     ========================================================================== */
+  var DATE_RE_US = /^(\d{2})\/(\d{2})\/(\d{4})$/;
+  var pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
+  var todayStart = function () { var d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+  var sameDay = function (a, b) { return a && b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); };
+  AF.dates = {
+    /** "MM/DD/YYYY" → Date (local) or null when it is not a real day */
+    parse: function (v) {
+      var m = DATE_RE_US.exec(String(v || '').trim());
+      if (!m) return null;
+      var d = new Date(+m[3], +m[1] - 1, +m[2]);
+      return d.getMonth() === +m[1] - 1 && d.getDate() === +m[2] ? d : null;
+    },
+    format: function (d) { return pad2(d.getMonth() + 1) + '/' + pad2(d.getDate()) + '/' + d.getFullYear(); },
+    iso: function (d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); },
+    /** '' when empty or valid; otherwise the error message */
+    check: function (v) {
+      if (!String(v || '').trim()) return '';
+      var d = AF.dates.parse(v);
+      if (!d) return t('js.date_invalid');
+      if (d < todayStart()) return t('js.date_past');
+      return '';
+    }
+  };
+
+  var CAL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>';
+  var CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
+
+  AF.$$('[data-datepicker]').forEach(function (wrap) {
+    var input = AF.$('[data-date-input]', wrap);
+    var btn = AF.$('.datefield__btn', wrap);
+    if (!input || !btn) return;
+    var pop = null, view = null, focusDay = null;
+    var locale = function () { return (window.AF_I18N && AF_I18N.lang === 'es') ? 'es-MX' : 'en-US'; };
+
+    // Typing: digits only, slashes added automatically (MM/DD/YYYY)
+    input.addEventListener('input', function () {
+      var digits = input.value.replace(/\D/g, '').slice(0, 8);
+      var out = digits.slice(0, 2);
+      if (digits.length > 2) out += '/' + digits.slice(2, 4);
+      if (digits.length > 4) out += '/' + digits.slice(4);
+      if (out !== input.value) input.value = out;
+      if (pop && AF.dates.parse(out)) { view = AF.dates.parse(out); view.setDate(1); render(); }
+    });
+
+    function label(d) { return d.toLocaleDateString(locale(), { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }); }
+
+    function render() {
+      var min = todayStart();
+      var selected = AF.dates.parse(input.value);
+      var first = new Date(view.getFullYear(), view.getMonth(), 1);
+      var start = new Date(first); start.setDate(1 - first.getDay()); // weeks start on Sunday
+      var title = first.toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
+      var weekdays = [];
+      for (var w = 0; w < 7; w++) {
+        var wd = new Date(2023, 0, 1 + w); // a Sunday
+        weekdays.push('<th scope="col" abbr="' + AF.escape(wd.toLocaleDateString(locale(), { weekday: 'long' })) + '">' +
+          AF.escape(wd.toLocaleDateString(locale(), { weekday: 'short' }).replace('.', '').slice(0, 2)) + '</th>');
+      }
+      if (!focusDay || focusDay.getMonth() !== view.getMonth() || focusDay.getFullYear() !== view.getFullYear()) {
+        focusDay = selected && selected.getMonth() === view.getMonth() && selected.getFullYear() === view.getFullYear() ? new Date(selected)
+          : (min.getMonth() === view.getMonth() && min.getFullYear() === view.getFullYear() ? new Date(min) : new Date(first));
+      }
+      if (focusDay < min) focusDay = new Date(min);
+      var rows = '';
+      for (var i = 0; i < 42; i++) {
+        var d = new Date(start); d.setDate(start.getDate() + i);
+        if (i % 7 === 0) rows += '<tr>';
+        var out = d.getMonth() !== view.getMonth();
+        var past = d < min;
+        rows += '<td>' + (out ? '' : '<button type="button" class="datepicker__day' + (sameDay(d, min) ? ' is-today' : '') + '"' +
+          ' data-day="' + AF.dates.iso(d) + '" aria-label="' + AF.escape(label(d)) + '"' +
+          (sameDay(d, selected) ? ' aria-pressed="true"' : ' aria-pressed="false"') +
+          (sameDay(d, min) ? ' aria-current="date"' : '') +
+          (past ? ' disabled' : '') + ' tabindex="' + (sameDay(d, focusDay) ? '0' : '-1') + '">' + d.getDate() + '</button>') + '</td>';
+        if (i % 7 === 6) rows += '</tr>';
+      }
+      var prevDisabled = view.getFullYear() === min.getFullYear() && view.getMonth() <= min.getMonth();
+      pop.innerHTML =
+        '<div class="datepicker__head">' +
+          '<button type="button" class="datepicker__nav" data-nav="-1" aria-label="' + AF.escape(t('js.prev_month')) + '"' + (prevDisabled ? ' disabled' : '') + '>' + CHEVRON + '</button>' +
+          '<div class="datepicker__title" aria-live="polite">' + AF.escape(title.charAt(0).toUpperCase() + title.slice(1)) + '</div>' +
+          '<button type="button" class="datepicker__nav datepicker__nav--next" data-nav="1" aria-label="' + AF.escape(t('js.next_month')) + '">' + CHEVRON + '</button>' +
+        '</div>' +
+        '<table class="datepicker__grid" role="grid"><thead><tr>' + weekdays.join('') + '</tr></thead><tbody>' + rows + '</tbody></table>' +
+        '<div class="datepicker__foot"><button type="button" data-today>' + AF.escape(t('js.today')) + '</button><button type="button" data-clear>' + AF.escape(t('js.clear')) + '</button></div>';
+    }
+
+    function open(focusGrid) {
+      if (!pop) {
+        pop = document.createElement('div');
+        pop.className = 'datepicker';
+        pop.setAttribute('role', 'dialog');
+        pop.setAttribute('aria-label', t('js.choose_date'));
+        wrap.appendChild(pop);
+        pop.addEventListener('mousedown', function (e) { e.preventDefault(); }); // keep focus where it is while clicking
+        pop.addEventListener('click', onClick);
+        pop.addEventListener('keydown', onKey);
+      }
+      var sel = AF.dates.parse(input.value);
+      view = sel && sel >= todayStart() ? new Date(sel) : todayStart();
+      view.setDate(1);
+      focusDay = null;
+      render();
+      pop.hidden = false;
+      wrap.classList.add('is-open');
+      btn.setAttribute('aria-expanded', 'true');
+      document.addEventListener('mousedown', outside, true);
+      if (focusGrid) focusCurrent();
+    }
+    function close(returnFocus) {
+      if (!pop || pop.hidden) return;
+      pop.hidden = true;
+      wrap.classList.remove('is-open');
+      btn.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('mousedown', outside, true);
+      if (returnFocus) input.focus();
+    }
+    function outside(e) { if (!wrap.contains(e.target)) close(false); }
+    function focusCurrent() { var b = AF.$('.datepicker__day[tabindex="0"]', pop); if (b) b.focus(); }
+    function choose(d) {
+      input.value = AF.dates.format(d);
+      setFieldError(input, '');
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      close(true);
+    }
+    function moveTo(d) {
+      var min = todayStart();
+      if (d < min) d = min;
+      focusDay = d;
+      if (d.getMonth() !== view.getMonth() || d.getFullYear() !== view.getFullYear()) { view = new Date(d.getFullYear(), d.getMonth(), 1); }
+      render();
+      focusCurrent();
+    }
+    function onClick(e) {
+      var day = e.target.closest('[data-day]');
+      if (day && !day.disabled) { var p = day.getAttribute('data-day').split('-'); return choose(new Date(+p[0], +p[1] - 1, +p[2])); }
+      var nav = e.target.closest('[data-nav]');
+      if (nav && !nav.disabled) { view = new Date(view.getFullYear(), view.getMonth() + Number(nav.getAttribute('data-nav')), 1); focusDay = null; render(); return; }
+      if (e.target.closest('[data-today]')) return choose(todayStart());
+      if (e.target.closest('[data-clear]')) { input.value = ''; setFieldError(input, ''); close(true); }
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') { e.preventDefault(); close(true); return; }
+      if (!e.target.closest('[data-day]')) return;
+      var d = new Date(focusDay), handled = true;
+      switch (e.key) {
+        case 'ArrowLeft': d.setDate(d.getDate() - 1); break;
+        case 'ArrowRight': d.setDate(d.getDate() + 1); break;
+        case 'ArrowUp': d.setDate(d.getDate() - 7); break;
+        case 'ArrowDown': d.setDate(d.getDate() + 7); break;
+        case 'Home': d.setDate(d.getDate() - d.getDay()); break;
+        case 'End': d.setDate(d.getDate() + 6 - d.getDay()); break;
+        case 'PageUp': d.setMonth(d.getMonth() - 1); break;
+        case 'PageDown': d.setMonth(d.getMonth() + 1); break;
+        case 'Enter': case ' ': choose(focusDay); return e.preventDefault();
+        default: handled = false;
+      }
+      if (handled) { e.preventDefault(); moveTo(d); }
+    }
+
+    input.addEventListener('click', function () { if (!pop || pop.hidden) open(false); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' || (e.altKey && e.key === 'ArrowDown')) { e.preventDefault(); open(true); }
+      else if (e.key === 'Escape') close(false);
+      else if (e.key === 'Tab') close(false);
+    });
+    btn.innerHTML = CAL_ICON;
+    btn.addEventListener('click', function () { if (pop && !pop.hidden) close(true); else open(true); });
+    // close when focus leaves the field and its pop-up (keeps it open while moving between them)
+    wrap.addEventListener('focusout', function () {
+      setTimeout(function () { if (pop && !pop.hidden && !wrap.contains(document.activeElement)) close(false); }, 0);
+    });
+    document.addEventListener('af:langchange', function () {
+      if (pop) pop.setAttribute('aria-label', t('js.choose_date'));
+      btn.setAttribute('aria-label', t('js.choose_date'));
+      if (pop && !pop.hidden) render();
+    });
+    btn.setAttribute('aria-label', t('js.choose_date'));
+  });
+
   /* ---------- Password visibility toggle ---------- */
   AF.$$('[data-toggle-password]').forEach(function (btn) {
     btn.addEventListener('click', function () {
@@ -519,4 +710,119 @@
   }
   var subjectInput = AF.$('input[name="subject"]');
   if (subjectInput && query.get('subject')) subjectInput.value = query.get('subject').slice(0, 160);
+
+  /* ---------- Scroll spy: highlights the section of an in-page menu that is on screen ---------- */
+  AF.$$('[data-scrollspy]').forEach(function (nav) {
+    var links = AF.$$('a[href^="#"]', nav);
+    var targets = links.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); }).filter(Boolean);
+    if (!targets.length) return;
+    function activate(id) {
+      links.forEach(function (a) {
+        var on = a.getAttribute('href') === '#' + id;
+        a.classList.toggle('is-active', on);
+        if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+        // keep the active chip visible in the horizontal menu (mobile)
+        if (on && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: a.offsetLeft - 16, behavior: 'smooth' });
+      });
+    }
+    function update() {
+      var line = window.innerHeight * 0.35;
+      var current = targets[0];
+      targets.forEach(function (t) { if (t.getBoundingClientRect().top <= line) current = t; });
+      // at the bottom of the page the last section wins even if it is short
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+        var last = targets[targets.length - 1];
+        if (last.getBoundingClientRect().top < window.innerHeight) current = last;
+      }
+      activate(current.id);
+    }
+    var ticking = false;
+    window.addEventListener('scroll', function () {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(function () { ticking = false; update(); });
+    }, { passive: true });
+    update();
+  });
+
+  /* ---------- Auto slideshow (Our Firm › Overview team photos) ----------
+     Fades to the next photo every 5 s. Drag with the mouse or swipe on touch screens to move between photos. */
+  AF.$$('[data-autoslides]').forEach(function (box) {
+    var slides = AF.$$('.team-slides__slide', box);
+    if (slides.length < 2) return;
+    var i = 0, timer = null, DELAY = 5000;
+    var load = function (s) { var img = s.querySelector('img'); if (img) img.loading = 'eager'; };
+    function show(n) {
+      i = (n + slides.length) % slides.length;
+      slides.forEach(function (s, k) { s.classList.toggle('is-active', k === i); });
+      load(slides[i]); load(slides[(i + 1) % slides.length]); load(slides[(i - 1 + slides.length) % slides.length]);
+    }
+    function stop() { clearInterval(timer); timer = null; }
+    function play() { stop(); timer = setInterval(function () { show(i + 1); }, DELAY); }
+
+    /* drag / swipe: the current photo follows the pointer and the neighbour slides in next to it */
+    var drag = null;
+    function neighbour(dx) { return slides[(i + (dx < 0 ? 1 : -1) + slides.length) % slides.length]; }
+    function place(dx) {
+      var w = box.clientWidth, other = neighbour(dx);
+      slides.forEach(function (s) { if (s !== slides[i] && s !== other) { s.style.transform = ''; s.style.opacity = ''; } });
+      slides[i].style.transform = 'translateX(' + dx + 'px)';
+      other.style.opacity = '1';
+      other.style.transform = 'translateX(' + (dx + (dx < 0 ? w : -w)) + 'px)';
+    }
+    function reset() { slides.forEach(function (s) { s.style.transform = ''; s.style.opacity = ''; }); }
+    box.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      drag = { x: e.clientX, y: e.clientY, dx: 0, t: Date.now(), id: e.pointerId, moving: false };
+      stop();
+    });
+    box.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.moving) {
+        if (Math.abs(dx) < 6) return;
+        if (Math.abs(dy) > Math.abs(dx)) { drag = null; play(); return; } // vertical: let the page scroll
+        drag.moving = true;
+        box.classList.add('is-dragging');
+        try { box.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      }
+      drag.dx = dx;
+      place(dx);
+    });
+    function end(e) {
+      if (!drag || (e && e.pointerId !== drag.id)) return;
+      var d = drag; drag = null;
+      if (!d.moving) { play(); return; }
+      var w = box.clientWidth, fast = Math.abs(d.dx) / Math.max(1, Date.now() - d.t) > 0.5;
+      var go = Math.abs(d.dx) > w * 0.2 || (fast && Math.abs(d.dx) > 30);
+      var other = neighbour(d.dx), target = go ? slides.indexOf(other) : i;
+      box.classList.remove('is-dragging');
+      box.classList.add('is-settling');
+      if (go) {
+        slides[i].style.transform = 'translateX(' + (d.dx < 0 ? -w : w) + 'px)';
+        other.style.transform = 'translateX(0)';
+      } else {
+        slides[i].style.transform = 'translateX(0)';
+        other.style.transform = 'translateX(' + (d.dx < 0 ? w : -w) + 'px)';
+      }
+      setTimeout(function () {
+        box.classList.add('no-fade'); // switch slides without the fade, they are already in place
+        show(target);
+        reset();
+        void box.offsetWidth; // apply before turning the fade back on
+        box.classList.remove('is-settling', 'no-fade');
+        play();
+      }, 380);
+    }
+    box.addEventListener('pointerup', end);
+    box.addEventListener('pointercancel', end);
+    // touch screens hand the pointer capture from the photo to the box when the drag starts: only the box's own counts
+    box.addEventListener('lostpointercapture', function (e) { if (e.target === box) end(e); });
+    box.addEventListener('dragstart', function (e) { e.preventDefault(); }); // no ghost image when dragging a photo
+    document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); else play(); });
+    show(0);
+    play();
+  });
+
+
 })(window, document);

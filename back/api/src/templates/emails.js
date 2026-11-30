@@ -110,11 +110,11 @@ module.exports = {
       subject: t.confirmSubject,
       html: layout({
         lang: c.lang,
-        title: t.confirmTitle(c.name),
+        title: t.confirmTitle(c.first_name || c.name),
         preheader: t.confirmPre,
         body: `<p>${t.confirmBody}</p><p>${t.confirmHelp}</p>${button(withLang(env.siteUrl + '/practice-areas', c.lang), t.confirmCta)}`,
       }),
-      text: t.confirmText(c.name),
+      text: t.confirmText(c.first_name || c.name),
     };
   },
 

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -25,6 +25,7 @@
         <button class="saw-icon-btn saw-top__menu" type="button" id="saw-menu" aria-label="Abrir menú" aria-controls="saw-side" aria-expanded="false">☰</button>
         <h1 class="saw-top__title" id="saw-title">Cargando…</h1>
         <div class="saw-top__user">
+          <div class="saw-lang" role="group" aria-label="Idioma / Language" data-no-i18n><button type="button" data-saw-lang="en" aria-pressed="true" title="English">EN</button><button type="button" data-saw-lang="es" aria-pressed="false" title="Español">ES</button></div>
           <a class="saw-btn saw-btn--ghost" id="saw-site" href="/" target="_blank" rel="noopener">Ver sitio ↗</a>
           <span class="saw-user" id="saw-user"></span>
           <button class="saw-btn saw-btn--ghost" type="button" id="saw-logout">Cerrar sesión</button>
@@ -37,6 +38,7 @@
   <div class="saw-toasts" id="saw-toasts" role="status" aria-live="polite"></div>
   <div class="saw-modal" id="saw-modal" hidden></div>
 
+  <script src="saw-i18n.js"></script>
   <script src="saw.js"></script>
 </body>
 </html>

@@ -5,7 +5,7 @@
 DELETE FROM stats;
 INSERT INTO stats (label, label_es, value, suffix, sort_order) VALUES
   ('Years of combined experience', 'Años de experiencia combinada', 75, '+', 1),
-  ('Invoices completed', 'Facturas completadas', 180, '+', 2);
+  ('Invoices completed', 'Facturas completadas', 750, '+', 2);
 
 DELETE FROM testimonials;
 INSERT INTO testimonials (author_role, author_role_es, company_type, rating, quote, quote_es, sort_order) VALUES
@@ -60,7 +60,7 @@ In her spare time, Karla enjoys spending quality time with her family and friend
 
 Antes de unirse a Actuarial Factor en 2022, Karla ocupó puestos actuariales en Chubb (antes ACE Group), Assurant Solutions y Seguros Monterrey (una compañía de New York Life), donde se especializó en análisis de reservas y tarificación para el mercado latinoamericano. Cuenta con amplia experiencia en seguros de daños comerciales y personales (P&C), accidentes y salud (A&H) y vida. Además, tiene amplia experiencia en productos de garantía y contratos de servicio, como protección de dispositivos móviles, contratos de servicio vehicular y contratos de garantía extendida. Karla trabaja en la oficina principal de Actuarial Factor en Coral Gables, Florida.
 
-Karla obtuvo la licenciatura en Actuaría por el Instituto Tecnológico Autónomo de México (ITAM) en 2011. En 2019 se convirtió en Associate de la Casualty Actuarial Society y miembro de la American Academy of Actuaries. Actualmente cursa el Fellowship de la Casualty Actuarial Society.
+Karla obtuvo la licenciatura en Actuaría por el Instituto Tecnológico Autónomo de México (ITAM) en 2011. En 2019 se convirtió en Associate de la Casualty Actuarial Society y miembro de la American Academy of Actuaries. Tiene el objetivo de obtener la designación de Fellow de la Casualty Actuarial Society.
 
 En su tiempo libre, Karla disfruta pasar tiempo con su familia y amigos, leer, jugar juegos de mesa y viajar al extranjero.', 'img/team-karla.jpg', 2 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM team_members WHERE name = 'Karla Sosa');
 INSERT INTO team_members (name, role, role_es, bio, bio_es, photo_url, sort_order)
@@ -88,23 +88,23 @@ In her spare time, Perla enjoys reading and learning about new topics, Pilates, 
 
 Antes de unirse a Actuarial Factor, Perla inició su carrera actuarial en Seguros Banorte en 2018, donde fue Jefa de Reservas. En ese puesto fue responsable de la valuación de reservas actuariales, de realizar análisis de experiencia y desempeño, incluido el backtesting de reservas, y de coordinar la elaboración y entrega de reportes regulatorios conforme a la normativa de seguros en México. Su trabajo abarcó diversas carteras de seguros de vida y salud de corto y largo plazo. También fue Coordinadora de Proyectos: supervisó varios proyectos, coordinó equipos y los llevó hasta su conclusión.
 
-Perla obtuvo la licenciatura en Actuaría por la Universidad La Salle (Ciudad de México) en 2020, con especialidad en Administración de Proyectos. Ha aprobado los exámenes P, FM, SRM, FAM y ALTAM de la Society of Actuaries (SOA) y actualmente cursa la designación de Associate of the Society of Actuaries (ASA).
+Perla obtuvo la licenciatura en Actuaría por la Universidad La Salle (Ciudad de México) en 2020, con especialidad en Administración de Proyectos. Ha aprobado los exámenes P, FM, SRM, FAM y ALTAM de la Society of Actuaries (SOA) y su objetivo es obtener la designación de Associate of the Society of Actuaries (ASA).
 
 En su tiempo libre, Perla disfruta leer y aprender sobre temas nuevos, practicar Pilates y realizar actividades de aventura.', 'img/team-perla.jpg', 4 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM team_members WHERE name = 'Perla Galindo');
 INSERT INTO team_members (name, role, role_es, bio, bio_es, photo_url, sort_order)
-  SELECT 'Diego Cortés', 'Senior Actuarial Consultant', 'Consultor Actuarial Sénior', 'Diego is a Senior Actuarial Consultant at Actuarial Factor. His main responsibilities include pricing, reserving and actuarial reports for all lines of business and in all jurisdictions in the United States, Latin America, and the Caribbean.
+  SELECT 'Eduardo Leyva', 'Actuarial Analyst', 'Analista Actuarial', 'Eduardo is an Actuarial Analyst at Actuarial Factor. His main responsibilities include pricing, reserving and actuarial reports for all lines of business and in all jurisdictions in the United States, Latin America, and the Caribbean.
 
-Prior to joining Actuarial Factor, Diego started his career as a Data Analyst at the consulting firm akya. His main tasks were processing and analyzing databases to provide insights into the client’s credit portfolio profitability. He then worked as a Reinsurance Broker for the firm THB México, where his main task was the placement of reinsurance accounts on national and international markets, with a focus on casualty, financial lines, construction and engineering risks.
+Prior to joining Actuarial Factor, Eduardo started his career as a Process Optimization Intern at Audi Mexico. His main responsibilities included developing Power BI dashboards and key performance indicators (KPIs) to measure employee transportation demand and bus occupancy levels. Additionally, he managed databases for the leasing, cafeteria, and human resources departments, and contributed to processing automation and digitalization initiatives using Microsoft tools.
 
-Diego earned a Bachelor of Science in Actuarial Science from Instituto Tecnológico Autónomo de México (ITAM) in 2024. His actuarial credentials include Society of Actuaries (SOA) examinations P and FM, and he is currently pursuing the Associate of the Society of Actuaries (ASA) designation.
+Eduardo earned a Bachelor of Science in Actuarial Science from Benemérita Universidad Autónoma de Puebla in 2026. His actuarial credentials include Society of Actuaries (SOA) examinations P, FM, and SRM, and he is currently pursuing the Associate of the Society of Actuaries (ASA) designation.
 
-In his spare time, he enjoys playing the guitar, reading and traveling.', 'Diego es Consultor Actuarial Sénior en Actuarial Factor. Sus principales responsabilidades incluyen tarificación, reservas y reportes actuariales para todas las líneas de negocio y en todas las jurisdicciones de Estados Unidos, América Latina y el Caribe.
+In his spare time, he enjoys playing video games, watching sports, and practicing speedcubing.', 'Eduardo es Analista Actuarial en Actuarial Factor. Sus principales responsabilidades incluyen tarificación, reservas y reportes actuariales para todas las líneas de negocio y en todas las jurisdicciones de Estados Unidos, América Latina y el Caribe.
 
-Antes de unirse a Actuarial Factor, Diego inició su carrera como Analista de Datos en la consultora akya, donde procesaba y analizaba bases de datos para generar información sobre la rentabilidad de la cartera de crédito de los clientes. Después trabajó como Corredor de Reaseguro en THB México, donde su principal tarea era la colocación de cuentas de reaseguro en mercados nacionales e internacionales, con enfoque en responsabilidad civil, líneas financieras y riesgos de construcción e ingeniería.
+Antes de unirse a Actuarial Factor, Eduardo inició su carrera como Becario de Optimización de Procesos en Audi México. Sus principales responsabilidades incluían desarrollar tableros en Power BI e indicadores clave de desempeño (KPI) para medir la demanda de transporte del personal y los niveles de ocupación de los autobuses. Además, administró bases de datos de los departamentos de arrendamiento, comedor y recursos humanos, y contribuyó a iniciativas de automatización y digitalización de procesos con herramientas de Microsoft.
 
-Diego obtuvo la licenciatura en Actuaría por el Instituto Tecnológico Autónomo de México (ITAM) en 2024. Ha aprobado los exámenes P y FM de la Society of Actuaries (SOA) y actualmente cursa la designación de Associate of the Society of Actuaries (ASA).
+Eduardo obtuvo la licenciatura en Actuaría por la Benemérita Universidad Autónoma de Puebla en 2026. Ha aprobado los exámenes P, FM y SRM de la Society of Actuaries (SOA) y su objetivo es obtener la designación de Associate of the Society of Actuaries (ASA).
 
-En su tiempo libre, disfruta tocar la guitarra, leer y viajar.', 'img/team-diego.jpg', 5 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM team_members WHERE name = 'Diego Cortés');
+En su tiempo libre, disfruta jugar videojuegos, ver deportes y practicar speedcubing.', 'img/team-eduardo.jpg', 5 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM team_members WHERE name = 'Eduardo Leyva');
 
 INSERT IGNORE INTO post_categories (slug, name, name_es, sort_order) VALUES
   ('news', 'News', 'Noticias', 1),

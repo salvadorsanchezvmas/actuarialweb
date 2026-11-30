@@ -36,7 +36,7 @@
 
   function load(lang) {
     if (cache[lang]) return Promise.resolve(cache[lang]);
-    return fetch('i18n/' + lang + '.json', { credentials: 'same-origin' })
+    return fetch('i18n/' + lang + '.json', { credentials: 'same-origin', cache: 'no-cache' })
       .then(function (res) {
         if (!res.ok) throw new Error('Missing language file: ' + lang);
         return res.json();
@@ -66,7 +66,11 @@
 
       each('[data-i18n]', function (el) {
         var v = dict[el.getAttribute('data-i18n')];
-        if (v !== undefined && el.textContent !== v) el.textContent = v;
+        if (v === undefined) return;
+        // Texts edited in SAW may carry inline formatting (bold, italic, links, line breaks)
+        if (/<[a-z][^>]*>|&(?:[a-z]+|#\d+);/i.test(v) && el.tagName !== 'TITLE' && el.tagName !== 'OPTION') {
+          if (el.innerHTML !== v) el.innerHTML = v; // trusted: our own JSON files, sanitized by the API
+        } else if (el.textContent !== v) el.textContent = v;
       });
       each('[data-i18n-html]', function (el) {
         var v = dict[el.getAttribute('data-i18n-html')];

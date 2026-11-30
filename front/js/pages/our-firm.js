@@ -17,17 +17,29 @@
       var list = (res && res.data) || [];
       if (!list.length) return;
       team.innerHTML = list.map(function (m) {
-        // Bios are stored as paragraphs separated by a blank line: the card shows the first one, the pop-up all of them
-        var paras = String(m.bio || '').split(/\n\s*\n/).map(function (p) { return p.trim(); }).filter(Boolean);
+        // Bios edited in SAW are formatted paragraphs (<p>, sanitized by the API); older ones are plain text with a
+        // blank line between paragraphs. The card shows the first paragraph, the pop-up all of them.
+        var bio = String(m.bio || '');
+        var paras;
+        if (/<p[\s>]/i.test(bio)) {
+          var tpl = document.createElement('template'); // inert: nothing in it runs or loads
+          tpl.innerHTML = bio;
+          paras = Array.prototype.map.call(tpl.content.querySelectorAll('p'), function (p) {
+            Array.prototype.forEach.call(p.querySelectorAll('a[href^="http"]'), function (a) { a.target = '_blank'; a.rel = 'noopener'; });
+            return p.innerHTML.trim();
+          }).filter(Boolean);
+        } else {
+          paras = bio.split(/\n\s*\n/).map(function (p) { return AF.escape(p.trim()); }).filter(Boolean);
+        }
         var linkedin = m.linkedin_url
           ? '<p><a class="link-arrow" href="' + AF.escape(m.linkedin_url) + '" target="_blank" rel="noopener">LinkedIn</a></p>' : '';
         return '<article class="card team-card reveal">' +
           '<div class="team-card__photo"><img src="' + AF.escape(m.photo_url || 'img/favicon/icon-512.png') + '" alt="' + AF.escape(m.name) + '" loading="lazy" width="160" height="160"></div>' +
           '<div class="team-card__role">' + AF.escape(m.role) + '</div>' +
           '<h3>' + AF.escape(m.name) + '</h3>' +
-          (paras[0] ? '<p class="team-card__summary">' + AF.escape(paras[0]) + '</p>' : '') +
+          (paras[0] ? '<p class="team-card__summary">' + paras[0] + '</p>' : '') +
           (paras.length ? '<button class="btn btn--light btn--bordered team-card__open" type="button" data-bio-open>' + t('js.read_bio') + ' ' + ARROW + '</button>' : '') +
-          '<div class="team-card__bio" hidden>' + paras.map(function (p) { return '<p>' + AF.escape(p) + '</p>'; }).join('') + linkedin + '</div>' +
+          '<div class="team-card__bio" hidden>' + paras.map(function (p) { return '<p>' + p + '</p>'; }).join('') + linkedin + '</div>' +
           '</article>';
       }).join('');
       AF.observeReveal(team);
@@ -79,10 +91,10 @@
           '<h3>' + AF.escape(j.title) + '</h3>' +
           '<p>' + AF.escape(j.summary) + '</p>' +
           '<a class="link-arrow" href="contact.html?subject=' + encodeURIComponent(t('js.application_subject', { title: j.title })) + '#schedule">' + t('js.apply') + '</a></article>';
-      }).join('') : '<p class="lead">' + t('js.no_positions') + '</p>';
+      }).join('') : '';
       AF.observeReveal(careers);
     }).catch(function () {
-      careers.innerHTML = '<p class="lead">' + t('js.send_cv') + '</p>';
+      careers.innerHTML = ''; // the banner already shows the CV email
     });
   }
 

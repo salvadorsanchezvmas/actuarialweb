@@ -22,6 +22,7 @@ const idParam = (req) => {
 router.get('/status', asyncHandler(async (req, res) => res.json({ data: await repo.status(req.user) })));
 router.get('/categories', asyncHandler(async (req, res) => res.json({ data: await repo.categories(req.user) })));
 router.get('/', asyncHandler(async (req, res) => res.json(await repo.list(req.query, req.user))));
+router.get('/folders', requireRole(...ROLES.REPOSITORY_ALL), asyncHandler(async (req, res) => res.json({ data: await repo.folders() })));
 
 router.post('/', repo.receive, asyncHandler(async (req, res) => {
   if (!req.files || !req.files.length) throw new HttpError(422, 'Seleccione al menos un archivo.');

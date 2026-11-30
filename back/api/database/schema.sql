@@ -8,7 +8,8 @@ CREATE TABLE IF NOT EXISTS users (
   company         VARCHAR(160) NULL,
   password_hash   VARCHAR(100) NOT NULL,
   role            ENUM('admin','editor','uploader','client') NOT NULL DEFAULT 'client',
-  status          ENUM('active','disabled') NOT NULL DEFAULT 'active',
+  status          ENUM('active','disabled','pending') NOT NULL DEFAULT 'active', -- pending: registered by an editor, waiting for admin approval
+  created_by      INT UNSIGNED NULL,
   last_login_at   DATETIME NULL,
   created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
@@ -136,7 +137,9 @@ CREATE TABLE IF NOT EXISTS posts (
 
 CREATE TABLE IF NOT EXISTS contact_requests (
   id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  name            VARCHAR(120) NOT NULL,
+  name            VARCHAR(120) NOT NULL,   -- full name (first + last)
+  first_name      VARCHAR(60) NULL,
+  last_name       VARCHAR(60) NULL,
   company         VARCHAR(160) NOT NULL,
   email           VARCHAR(160) NOT NULL,
   phone           VARCHAR(20) NULL,

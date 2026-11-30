@@ -30,7 +30,8 @@
   function formatDate(v, withTime) {
     var d = new Date(v);
     if (isNaN(d)) return '';
-    return d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }) +
+    var loc = window.SAW_I18N && SAW_I18N.lang === 'es' ? 'es-MX' : 'en-US';
+    return d.toLocaleDateString(loc, { day: '2-digit', month: 'short', year: 'numeric' }) +
       (withTime === false ? '' : ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()));
   }
   function formatSize(b) {
@@ -54,12 +55,12 @@
   var LABELS = {
     draft: 'Borrador', published: 'Publicada', open: 'Abierta', closed: 'Cerrada', new: 'Nuevo', in_progress: 'En seguimiento',
     subscribed: 'Suscrito', unsubscribed: 'Dado de baja', admin: 'Administrador', editor: 'Editor', client: 'Cliente',
-    active: 'Activo', disabled: 'Desactivado', sent: 'Enviado', failed: 'Fallido', en: 'Inglés', es: 'Español',
-    pricing: 'Tarificación', reserving: 'Reservas', captive: 'Cautivas', mergers: 'Fusiones y adquisiciones', other: 'Otro',
+    active: 'Activo', disabled: 'Desactivado', pending: 'Pendiente de aprobación', sent: 'Enviado', failed: 'Fallido', en: 'Inglés', es: 'Español',
+    pricing: 'Tarificación', reserving: 'Reservas', captive: 'Cautivas', mergers: 'Fusiones y adquisiciones', litigation: 'Soporte en litigios', other: 'Otro',
     uploader: 'Carga de archivos', onedrive: 'OneDrive', local: 'Servidor local',
     reserve: 'Reservas (ícono)', shield: 'Escudo (ícono)', merge: 'Fusión (ícono)'
   };
-  var BADGE = { published: 'ok', open: 'ok', subscribed: 'ok', active: 'ok', sent: 'ok', closed: '', draft: 'warn', new: 'info', in_progress: 'warn', unsubscribed: 'bad', disabled: 'bad', failed: 'bad', admin: 'info' };
+  var BADGE = { published: 'ok', open: 'ok', subscribed: 'ok', active: 'ok', sent: 'ok', closed: '', draft: 'warn', new: 'info', in_progress: 'warn', unsubscribed: 'bad', disabled: 'bad', failed: 'bad', pending: 'warn', admin: 'info' };
   var ICONS = { file: '✎', tag: '#', briefcase: '◆', users: '☺', star: '★', chart: '▲', pin: '⌖', badge: '✦', inbox: '✉', mail: '@', key: '⚿', send: '➤' };
   var label = function (v) { return LABELS[v] || v; };
   var badge = function (v) { return '<span class="saw-badge' + (BADGE[v] ? ' saw-badge--' + BADGE[v] : '') + '">' + esc(label(v)) + '</span>'; };
@@ -130,9 +131,11 @@
      ====================================================================== */
   function buildNav() {
     var repoLink = '<a href="#/repository" data-route="repository"><span class="saw-nav__icon">⇪</span>Repositorio de archivos</a>';
-    // Uploader role: only the file repository
+    var accountLink = '<a href="#/account" data-route="account"><span class="saw-nav__icon">☺</span>Mi cuenta</a>';
+    // Users (uploader role): only their files and their account
     if (!state.features.content) {
-      $('#saw-nav').innerHTML = '<div class="saw-nav__group">Archivos</div>' + repoLink;
+      $('#saw-nav').innerHTML = '<div class="saw-nav__group">Mi espacio</div>' +
+        '<a href="#/repository" data-route="repository"><span class="saw-nav__icon">▤</span>Mis archivos</a>' + accountLink;
       return;
     }
     var groups = {};
@@ -150,7 +153,7 @@
       html += '<div class="saw-nav__group">' + esc(g) + '</div>' + groups[g].map(link).join('');
       if (g === 'Formularios' && state.features.repository) html += '<div class="saw-nav__group">Archivos</div>' + repoLink;
     });
-    $('#saw-nav').innerHTML = html;
+    $('#saw-nav').innerHTML = html + '<div class="saw-nav__group">Mi cuenta</div>' + accountLink;
   }
 
   function setActiveNav(route) {
@@ -171,7 +174,8 @@
     view().innerHTML = '<div class="saw-loading">Cargando…</div>';
     window.scrollTo(0, 0);
 
-    if (parts[0] === 'repository' && state.features.repository) { setActiveNav('repository'); return repositoryView(); }
+    if (parts[0] === 'account') { setActiveNav('account'); return accountView(parts[1]); }
+    if (parts[0] === 'repository' && state.features.repository) { setActiveNav('repository'); return repositoryView(parts); }
     // Roles without website content only have the repository
     if (!state.features.content) { location.replace('#/repository'); return; }
     if (!parts.length) { setActiveNav('dashboard'); return dashboardView(); }
@@ -189,12 +193,15 @@
   // Warn before leaving a form with unsaved changes
   var lastHash = location.hash;
   window.addEventListener('hashchange', function () {
-    if (state.dirty && !window.confirm('Hay cambios sin guardar. ¿Salir de todos modos?')) {
+    if (state.dirty && !window.confirm(window.SAW_I18N ? SAW_I18N.t('Hay cambios sin guardar. ¿Salir de todos modos?') : 'Hay cambios sin guardar. ¿Salir de todos modos?')) {
       history.replaceState(null, '', lastHash);
       return;
     }
     lastHash = location.hash;
     route();
+  });
+  document.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('[data-saw-lang]') && state.features) setTimeout(function () { if (!state.dirty) route(); }, 0);
   });
   window.addEventListener('beforeunload', function (e) { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
@@ -210,7 +217,8 @@
       };
       var has = function (k) { return !!state.byKey[k]; };
       view().innerHTML =
-        '<p class="saw-welcome">Hola, <strong>' + esc(state.me.name) + '</strong>. Este es el resumen del sitio.</p>' +
+        '<p class="saw-welcome">Hola, <strong data-no-i18n>' + esc(state.me.name) + '</strong>. Este es el resumen del sitio.</p>' +
+        (d.pendingUsers > 0 ? '<a class="saw-card saw-pending" href="#/r/users"><strong>' + d.pendingUsers + (d.pendingUsers === 1 ? ' usuario pendiente' : ' usuarios pendientes') + ' de aprobación</strong><span>Registrados por un editor. Ábralos en Sistema › Usuarios y cambie su estado a «Activo» para darles acceso.</span></a>' : '') +
         '<div class="saw-kpis">' +
           (has('contact_requests') ? kpi(d.contactsNew, 'Contactos nuevos (' + d.contactsTotal + ' en total)', '#/r/contact_requests', d.contactsNew > 0) : '') +
           (has('newsletter_subscribers') ? kpi(d.subscribers, 'Suscriptores activos', '#/r/newsletter_subscribers') : '') +
@@ -220,7 +228,7 @@
         '</div>' +
         '<div class="saw-grid-2">' +
           '<section class="saw-card"><h2>Últimos contactos</h2>' + (d.recentContacts.length ? '<ul class="saw-list-plain">' + d.recentContacts.map(function (c) {
-            return '<li><a href="#/r/contact_requests/' + c.id + '">' + esc(c.name) + ' <span class="saw-muted">· ' + esc(c.company) + '</span></a><span>' + badge(c.status) + ' <span class="saw-muted">' + formatDate(c.created_at, false) + '</span></span></li>';
+            return '<li><a data-no-i18n href="#/r/contact_requests/' + c.id + '">' + esc(c.name) + ' <span class="saw-muted">· ' + esc(c.company) + '</span></a><span>' + badge(c.status) + ' <span class="saw-muted">' + formatDate(c.created_at, false) + '</span></span></li>';
           }).join('') + '</ul>' : '<p class="saw-muted">Aún no hay contactos.</p>') + '</section>' +
           '<section class="saw-card"><h2>Suscriptores recientes</h2>' + (d.recentSubscribers.length ? '<ul class="saw-list-plain">' + d.recentSubscribers.map(function (s) {
             return '<li><span>' + esc(s.email) + '</span><span class="saw-muted">' + esc(label(s.lang)) + ' · ' + formatDate(s.created_at, false) + '</span></li>';
@@ -273,7 +281,7 @@
     }
 
     Promise.all(refFields.map(function (f) { return loadOptions(f.ref.resource); })).then(function () {
-      view().innerHTML =
+      view().innerHTML = (res.intro ? '<p class="saw-intro">' + esc(res.intro) + '</p>' : '') +
         '<div class="saw-toolbar">' +
           (res.searchable ? '<input class="saw-input saw-toolbar__grow" type="search" placeholder="Buscar…" value="' + esc(st.q) + '" data-search aria-label="Buscar">' : '<span class="saw-toolbar__grow"></span>') +
           res.filters.map(filterControl).join('') +
@@ -325,7 +333,7 @@
         var tbody = $('[data-rows]', view());
         if (!tbody) return;
         tbody.innerHTML = out.data.length ? out.data.map(function (row) {
-          return '<tr data-id="' + row.id + '" tabindex="0">' + listFields.map(function (f) { return '<td>' + cell(f, row[f.name]) + '</td>'; }).join('') + '</tr>';
+          return '<tr data-id="' + row.id + '" tabindex="0">' + listFields.map(function (f) { return '<td' + (f.values ? '' : ' data-no-i18n') + '>' + cell(f, row[f.name]) + '</td>'; }).join('') + '</tr>';
         }).join('') : '<tr><td colspan="' + listFields.length + '" class="saw-empty">No hay registros' + (st.q || Object.values(st.filter).some(Boolean) ? ' con estos filtros' : '') + '.</td></tr>';
         $$('tr[data-id]', tbody).forEach(function (tr) {
           var open = function () { location.hash = '#/r/' + res.key + '/' + tr.getAttribute('data-id'); };
@@ -353,11 +361,12 @@
     var readonly = f.type === 'readonly' || (f.createOnly && !isNew);
     if (readonly) {
       var shown = f.values ? label(v) : isIsoDate(v) ? formatDate(v) : v;
-      return '<div class="saw-readonly" id="' + id + '">' + (shown === '' ? '<span class="saw-muted">—</span>' : esc(shown)) + '</div>';
+      return '<div class="saw-readonly" id="' + id + '"' + (f.values ? '' : ' data-no-i18n') + '>' + (shown === '' ? '<span class="saw-muted">—</span>' : esc(shown)) + '</div>';
     }
     switch (f.type) {
       case 'textarea': return '<textarea class="saw-textarea" id="' + id + '" name="' + f.name + '"' + max + req + '>' + esc(v) + '</textarea>';
       case 'html': return '<div data-editor="' + f.name + '"></div>';
+      case 'richtext': return '<div data-richtext="' + f.name + '" id="' + id + '"></div>';
       case 'int': return '<input class="saw-input" type="number" step="1" id="' + id + '" name="' + f.name + '" value="' + esc(v) + '"' + req + '>';
       case 'decimal': return '<input class="saw-input" type="number" step="0.1"' + (f.min != null ? ' min="' + f.min + '"' : '') + (f.max != null ? ' max="' + f.max + '"' : '') + ' id="' + id + '" name="' + f.name + '" value="' + esc(v) + '"' + req + '>';
       case 'bool': return '<label class="saw-switch"><input type="checkbox" id="' + id + '" name="' + f.name + '"' + (Number(v) || (isNew && v === '') ? ' checked' : '') + '> <span>Sí</span></label>';
@@ -395,6 +404,7 @@
         var canEdit = !res.readOnly;
         view().innerHTML =
           '<a class="saw-back" href="#/r/' + res.key + '">‹ ' + esc(res.label) + '</a>' +
+          (res.intro && isNew ? '<p class="saw-intro">' + esc(res.intro) + '</p>' : '') +
           '<form class="saw-card" novalidate data-form><div class="saw-form">' +
             res.fields.map(function (f) {
               return '<div class="saw-field' + (f.half ? ' saw-field--half' : '') + '" data-field="' + f.name + '">' +
@@ -403,6 +413,7 @@
                   : '<label for="f-' + f.name + '">' + esc(f.label) + (f.required ? ' <span class="saw-field__req">*</span>' : '') + '</label>') +
                 fieldControl(f, row[f.name], isNew) +
                 (f.type === 'slug' ? '<span class="saw-field__help">Se usa en la URL. Solo minúsculas, números y guiones.</span>' : '') +
+                (f.help ? '<span class="saw-field__help">' + esc(f.help) + '</span>' : '') +
                 '<span class="saw-field__error" data-error></span></div>';
             }).join('') +
           '</div></form>' +
@@ -419,6 +430,14 @@
         $$('[data-editor]', form).forEach(function (host) {
           var name = host.getAttribute('data-editor');
           editors[name] = createEditor(host, row[name] || '');
+        });
+        // Formatted texts with paragraphs (team bios): same editor as "Site texts"
+        $$('[data-richtext]', form).forEach(function (host) {
+          var name = host.getAttribute('data-richtext');
+          var f = res.fields.filter(function (x) { return x.name === name; })[0];
+          var ed = inlineEditor(row[name] || '', f ? f.label : name, function () { state.dirty = true; }, { paragraphs: true });
+          host.appendChild(ed);
+          editors[name] = ed;
         });
         // Media fields
         $$('[data-media]', form).forEach(function (box) {
@@ -470,7 +489,7 @@
       var data = {};
       res.fields.forEach(function (f) {
         if (f.type === 'readonly' || (f.createOnly && !isNew)) return;
-        if (f.type === 'html') { data[f.name] = editors[f.name].getValue(); return; }
+        if (f.type === 'html' || f.type === 'richtext') { data[f.name] = editors[f.name].getValue(); return; }
         var el = form.elements[f.name];
         if (!el) return;
         if (f.type === 'bool') data[f.name] = el.checked;
@@ -509,8 +528,8 @@
     host.className = 'saw-editor';
     host.innerHTML =
       '<div class="saw-editor__bar" role="toolbar" aria-label="Formato">' +
-        '<button type="button" data-cmd="bold" title="Negrita"><b>B</b></button>' +
-        '<button type="button" data-cmd="italic" title="Cursiva"><i>I</i></button>' +
+        '<button type="button" data-wrap="strong" title="Negrita (Ctrl+B)"><b>B</b></button>' +
+        '<button type="button" data-wrap="em" title="Cursiva (Ctrl+I)"><i>I</i></button>' +
         '<button type="button" data-block="h2" title="Título">H2</button>' +
         '<button type="button" data-block="h3" title="Subtítulo">H3</button>' +
         '<button type="button" data-block="p" title="Párrafo">¶</button>' +
@@ -533,7 +552,7 @@
     $('[data-link]', host).addEventListener('click', function () {
       var sel = window.getSelection();
       var range = sel.rangeCount ? sel.getRangeAt(0) : null;
-      var url = window.prompt('URL del enlace (https://…, mailto:…)');
+      var url = window.prompt(window.SAW_I18N ? SAW_I18N.t('URL del enlace (https://…, mailto:…)') : 'URL del enlace (https://…, mailto:…)');
       if (!url) return;
       if (!/^(https?:\/\/|mailto:|tel:|\/)/i.test(url)) { toast('El enlace debe iniciar con https://, mailto:, tel: o /', 'error'); return; }
       if (range) { sel.removeAllRanges(); sel.addRange(range); }
@@ -659,7 +678,7 @@
       '<div class="saw-modal__foot"><button class="saw-btn saw-btn--danger" type="button" data-del>Eliminar</button><span class="saw-form-actions__spacer"></span>' +
         '<button class="saw-btn saw-btn--ghost" type="button" data-copy>Copiar URL</button><button class="saw-btn saw-btn--gold" type="button" data-save>Guardar</button></div>');
     $('[data-copy]', modal.box).addEventListener('click', function () {
-      (navigator.clipboard ? navigator.clipboard.writeText(abs) : Promise.reject()).then(function () { toast('URL copiada.', 'ok'); }, function () { window.prompt('Copie la URL:', abs); });
+      (navigator.clipboard ? navigator.clipboard.writeText(abs) : Promise.reject()).then(function () { toast('URL copiada.', 'ok'); }, function () { window.prompt(window.SAW_I18N ? SAW_I18N.t('Copie la URL:') : 'Copie la URL:', abs); });
     });
     $('[data-save]', modal.box).addEventListener('click', function () {
       api('PUT', '/admin/media/' + m.id, { alt_en: $('#alt-en').value, alt_es: $('#alt-es').value })
@@ -699,6 +718,236 @@
   /* ======================================================================
      Website texts (i18n)
      ====================================================================== */
+  /* ---------- Inline rich editor for site texts (no HTML for the user) ----------
+     Bold, italic, link, line break and "bold second line" (the <span> of the site's titles).
+     The output is cleaned to the same tags the API accepts. */
+  var INLINE_TAGS = { STRONG: 'strong', B: 'strong', EM: 'em', I: 'em', A: 'a', BR: 'br', SPAN: 'span', SMALL: 'small', SUP: 'sup' };
+  // Links: web, mail, phone, or a page of the site (privacy-policy.html, contact.html#schedule, /insights)
+  function safeHref(href) {
+    if (!href || /\s/.test(href)) return false;
+    var scheme = /^([a-z][a-z0-9+.-]*):/i.exec(href);
+    return scheme ? /^(https?|mailto|tel)$/i.test(scheme[1]) : true;
+  }
+  function cleanInline(html) {
+    var tpl = document.createElement('template');
+    tpl.innerHTML = html;
+    function walk(node) {
+      var out = '';
+      Array.prototype.forEach.call(node.childNodes, function (n, i) {
+        if (n.nodeType === 3) { out += esc(n.nodeValue.replace(/ /g, ' ')); return; }
+        if (n.nodeType !== 1) return;
+        var tag = INLINE_TAGS[n.tagName];
+        var inner = walk(n);
+        if (n.tagName === 'DIV' || n.tagName === 'P') { out += (out && i ? '<br>' : '') + inner; return; } // Enter in some browsers
+        if (!tag) { out += inner; return; }
+        if (tag === 'br') { out += '<br>'; return; }
+        if (!inner.replace(/<br>/g, '').trim()) return; // empty formatting
+        // Keep the site's own markers: CSS classes (e.g. anniversary__gold, link-arrow) and the auto-updated year
+        var cls = (tag === 'a' || tag === 'span') && /^[\w\s-]+$/.test(n.getAttribute('class') || '') ? ' class="' + n.getAttribute('class').trim() + '"' : '';
+        if (tag === 'a') {
+          var href = (n.getAttribute('href') || '').trim();
+          if (!safeHref(href)) { out += inner; return; }
+          out += '<a' + cls + ' href="' + esc(href) + '"' + (/^https?:/i.test(href) ? ' target="_blank" rel="noopener"' : '') + '>' + inner + '</a>';
+          return;
+        }
+        if (tag === 'span' && n.hasAttribute('data-year')) { out += '<span data-year="">' + inner + '</span>'; return; }
+        out += '<' + tag + (tag === 'span' ? cls : '') + '>' + inner + '</' + tag + '>';
+      });
+      return out;
+    }
+    return walk(tpl.content).replace(/(<br>\s*)+$/, '').replace(/\s+/g, ' ').trim();
+  }
+
+  /* opts.plain: text that can't carry formatting (SEO, attributes, system messages) — same editor, no format buttons.
+     opts.history: array kept by the caller so "Undo" survives re-renders of the list. */
+  function plainText(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
+  /* Multi-paragraph texts (team bios): stored as <p>…</p>. Older bios are plain text with blank lines between paragraphs. */
+  function toParagraphs(value) {
+    var v = String(value || '');
+    if (/<p[\s>]/i.test(v)) return v;
+    var paras = v.split(/\n\s*\n/).map(function (p) { return p.trim(); }).filter(Boolean);
+    return paras.length ? paras.map(function (p) { return '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>'; }).join('') : '<p><br></p>';
+  }
+  function cleanParagraphs(html) {
+    var tpl = document.createElement('template');
+    tpl.innerHTML = html;
+    var out = [], buffer = '';
+    var flush = function () { var c = cleanInline(buffer); if (c.replace(/<br>/g, '').trim()) out.push(c); buffer = ''; };
+    Array.prototype.forEach.call(tpl.content.childNodes, function (n) {
+      if (n.nodeType === 1 && /^(P|DIV|H[1-6]|LI|BLOCKQUOTE)$/.test(n.tagName)) { flush(); buffer = n.innerHTML; flush(); }
+      else if (n.nodeType === 1 && /^(UL|OL)$/.test(n.tagName)) { flush(); Array.prototype.forEach.call(n.children, function (li) { buffer = li.innerHTML; flush(); }); }
+      else buffer += n.nodeType === 1 ? n.outerHTML : esc(n.nodeValue || '');
+    });
+    flush();
+    return out.map(function (p) { return '<p>' + p + '</p>'; }).join('');
+  }
+  function inlineEditor(value, label, onChange, opts) {
+    opts = opts || {};
+    var plain = !!opts.plain;
+    var paras = !plain && !!opts.paragraphs; // Enter = new paragraph, Shift+Enter = line break
+    var history = opts.history || [];
+    var box = document.createElement('div');
+    box.className = 'saw-inline' + (plain ? ' saw-inline--plain' : '') + (paras ? ' saw-inline--doc' : '');
+    box.innerHTML =
+      '<div class="saw-inline__bar" role="toolbar" aria-label="Formato">' +
+        (plain ? '<span class="saw-inline__note">Texto simple (sin formato)</span>' :
+        '<button type="button" data-wrap="strong" title="Negrita (Ctrl+B)"><b>B</b></button>' +
+        '<button type="button" data-wrap="em" title="Cursiva (Ctrl+I)"><i>I</i></button>' +
+        (paras ? '' : '<button type="button" data-span title="Segunda línea en negritas (títulos)">2ª línea</button>') +
+        '<button type="button" data-br title="' + (paras ? 'Salto de línea (Mayús+Enter)' : 'Salto de línea') + '">↵</button>' +
+        '<button type="button" data-link title="Enlace">Enlace</button>' +
+        '<button type="button" data-cmd="unlink" title="Quitar enlace">Quitar enlace</button>' +
+        '<button type="button" data-clear title="Quitar formato">Quitar formato</button>') +
+        '<button type="button" class="saw-inline__undo" data-undo title="Deshacer (Ctrl+Z)">↶ Deshacer</button>' +
+      '</div>' +
+      '<div class="saw-inline__area" data-no-i18n contenteditable="true" role="textbox" aria-multiline="' + !plain + '" aria-label="' + esc(label) + '"></div>';
+    var area = $('.saw-inline__area', box);
+    var undoBtn = $('[data-undo]', box);
+    if (plain) area.textContent = value; else area.innerHTML = paras ? toParagraphs(value) : value;
+
+    var output = function () { return plain ? plainText(area.textContent) : paras ? cleanParagraphs(area.innerHTML) : cleanInline(area.innerHTML); };
+    var refreshUndo = function () { undoBtn.disabled = !history.length; };
+    var changed = function () { refreshUndo(); onChange(output()); };
+    // History: one snapshot before each toolbar action, and one per burst of typing
+    var typing = null;
+    var snapshot = function () {
+      var s = area.innerHTML;
+      if (history[history.length - 1] !== s) history.push(s);
+      if (history.length > 100) history.shift();
+    };
+    var exec = function (cmd, val) { snapshot(); area.focus(); document.execCommand(cmd, false, val); changed(); };
+    var undo = function () {
+      clearTimeout(typing); typing = null;
+      if (!history.length) return;
+      area.innerHTML = history.pop();
+      changed();
+    };
+    area.addEventListener('beforeinput', function (e) {
+      if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') { e.preventDefault(); if (e.inputType === 'historyUndo') undo(); return; }
+      if (!typing) snapshot();
+      clearTimeout(typing);
+      typing = setTimeout(function () { typing = null; }, 800);
+    });
+    area.addEventListener('keydown', function (e) {
+      var mod = e.ctrlKey || e.metaKey;
+      if (mod && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); undo(); return; }
+      if (mod && (e.key === 'y' || e.key === 'Y' || (e.shiftKey && (e.key === 'z' || e.key === 'Z')))) { e.preventDefault(); return; } // no native redo: it would desync the history
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (paras && !e.shiftKey) { document.execCommand('defaultParagraphSeparator', false, 'p'); exec('insertParagraph'); }
+        else if (!plain) lineBreak(); // a line break, never a new paragraph
+      }
+      if (mod && /^[biu]$/i.test(e.key)) { // native shortcuts would bypass the history and the allowed tags
+        e.preventDefault();
+        if (!plain && /^[bi]$/i.test(e.key)) wrapInline(/^b$/i.test(e.key) ? 'strong' : 'em');
+      }
+    });
+    area.addEventListener('paste', function (e) {
+      e.preventDefault();
+      var text = (e.clipboardData || window.clipboardData).getData('text/plain');
+      if (!paras) { exec('insertText', text.replace(/\s*\n\s*/g, ' ')); return; }
+      // Pasted paragraphs (blank lines) stay paragraphs
+      snapshot();
+      document.execCommand('defaultParagraphSeparator', false, 'p');
+      text.split(/\n\s*\n/).forEach(function (p, i) {
+        if (i) document.execCommand('insertParagraph');
+        document.execCommand('insertText', false, p.replace(/\s*\n\s*/g, ' ').trim());
+      });
+      changed();
+    });
+    area.addEventListener('drop', function (e) { e.preventDefault(); });
+    area.addEventListener('input', changed);
+
+    // Keep the selection when a toolbar button is pressed
+    $$('button', box).forEach(function (b) { b.addEventListener('mousedown', function (e) { e.preventDefault(); }); });
+    undoBtn.addEventListener('click', undo);
+    refreshUndo();
+    box.getValue = output;
+
+    /* Line break done by hand: a <br> at the very end of a block is invisible, so the browser moves the caret
+       to the next paragraph. A second, placeholder <br> keeps it on the new line (trailing <br>s are dropped on save). */
+    function lineBreak() {
+      var sel = window.getSelection();
+      if (!sel.rangeCount || !area.contains(sel.anchorNode)) { area.focus(); sel = window.getSelection(); if (!sel.rangeCount) return; }
+      snapshot();
+      var range = sel.getRangeAt(0);
+      range.deleteContents();
+      var br = document.createElement('br');
+      range.insertNode(br);
+      var next = br.nextSibling;
+      while (next && next.nodeType === 3 && !next.nodeValue.length) next = next.nextSibling;
+      if (!next) br.parentNode.appendChild(document.createElement('br'));
+      var after = document.createRange();
+      after.setStartAfter(br); after.collapse(true);
+      sel.removeAllRanges(); sel.addRange(after);
+      changed();
+    }
+
+    // Bold / italic done by hand (execCommand adds inline styles and fights the editor's CSS): toggles <strong>/<em>
+    function unwrap(n) { n.replaceWith.apply(n, Array.prototype.slice.call(n.childNodes)); }
+    function selected(msg) {
+      var sel = window.getSelection();
+      if (!sel.rangeCount || sel.isCollapsed || !area.contains(sel.anchorNode)) { toast(msg, 'error'); return null; }
+      return sel;
+    }
+    function wrapInline(tag) {
+      var sel = selected('Seleccione el texto al que quiere dar formato.');
+      if (!sel) return;
+      var match = tag === 'strong' ? 'strong, b' : 'em, i';
+      var range = sel.getRangeAt(0);
+      var anc = range.commonAncestorContainer;
+      var existing = (anc.nodeType === 1 ? anc : anc.parentNode).closest(match);
+      snapshot();
+      if (existing && area.contains(existing)) unwrap(existing);
+      else {
+        var frag = range.extractContents();
+        Array.prototype.forEach.call(frag.querySelectorAll(match), unwrap);
+        var el = document.createElement(tag);
+        el.appendChild(frag);
+        range.insertNode(el);
+        var r = document.createRange(); r.selectNodeContents(el);
+        sel.removeAllRanges(); sel.addRange(r);
+      }
+      area.normalize();
+      changed();
+    }
+    if (plain) return box;
+
+    $$('[data-cmd]', box).forEach(function (b) { b.addEventListener('click', function () { exec(b.getAttribute('data-cmd')); }); });
+    $$('[data-wrap]', box).forEach(function (b) { b.addEventListener('click', function () { wrapInline(b.getAttribute('data-wrap')); }); });
+    $('[data-br]', box).addEventListener('click', function () { lineBreak(); });
+    $('[data-clear]', box).addEventListener('click', function () {
+      var sel = selected('Seleccione el texto al que quiere quitar el formato.');
+      if (!sel) return;
+      exec('removeFormat');
+      // removeFormat doesn't touch spans or links: unwrap them too
+      Array.prototype.forEach.call(area.querySelectorAll('span, a'), function (s) { if (sel.containsNode(s, true)) s.replaceWith.apply(s, Array.prototype.slice.call(s.childNodes)); });
+      changed();
+    });
+    if (!paras) $('[data-span]', box).addEventListener('click', function () {
+      var sel = selected('Seleccione el texto que irá en la segunda línea en negritas.');
+      if (!sel) return;
+      snapshot();
+      var range = sel.getRangeAt(0);
+      var span = document.createElement('span');
+      try { range.surroundContents(span); } catch (e) { span.appendChild(range.extractContents()); range.insertNode(span); }
+      sel.removeAllRanges();
+      changed();
+    });
+    $('[data-link]', box).addEventListener('click', function () {
+      var sel = selected('Seleccione el texto que será el enlace.');
+      if (!sel) return;
+      var range = sel.getRangeAt(0);
+      var url = window.prompt(window.SAW_I18N ? SAW_I18N.t('URL del enlace (https://…, mailto:…)') : 'URL del enlace (https://…, mailto:…)');
+      if (!url) return;
+      url = url.trim();
+      if (!safeHref(url)) { toast('Enlace no válido. Use https://…, mailto:…, tel:… o una página del sitio (ej. contact.html).', 'error'); return; }
+      sel.removeAllRanges(); sel.addRange(range);
+      exec('createLink', url);
+    });
+    return box;
+  }
+
   function textsView() {
     setTitle('Textos del sitio');
     var changes = {};
@@ -707,7 +956,8 @@
       var all = out.data;
       var groups = ['Textos del sitio', 'SEO / Meta', 'Mensajes del sistema'];
       view().innerHTML =
-        '<p class="saw-welcome">Edite los textos en inglés y español. Los cambios se ven en el sitio al recargar la página. Algunos textos incluyen etiquetas como <code>&lt;span&gt;</code> (segunda línea en negritas de los títulos) o <code>&lt;br&gt;</code>: consérvelas.</p>' +
+        '<p class="saw-welcome">Edite los textos en inglés y español. Los cambios se ven en el sitio al recargar la página.</p>' +
+        '<p class="saw-intro">Seleccione el texto y use B (negritas), I (cursiva), «2ª línea» (segunda línea en negritas de los títulos), ↵ (salto de línea) o «Enlace». No necesita escribir etiquetas HTML. «Deshacer» (o Ctrl+Z) revierte el último cambio de cada campo. Los textos de SEO, mensajes del sistema y textos alternativos son texto simple.</p>' +
         '<div class="saw-toolbar"><div class="saw-tabs" role="group" aria-label="Sección">' + groups.map(function (g) {
           return '<button type="button" class="saw-tab" data-group="' + esc(g) + '" aria-pressed="' + (g === st.group) + '">' + esc(g) + '</button>';
         }).join('') + '</div><input class="saw-input saw-toolbar__grow" type="search" placeholder="Buscar texto en inglés o español…" data-q aria-label="Buscar texto"></div>' +
@@ -716,37 +966,48 @@
 
       var rowsEl = $('[data-rows]', view());
       var saveBtn = $('[data-save]', view());
+      var byKey = {};
+      var histories = {}; // per field, so Undo survives filtering and tab changes
+      all.forEach(function (t) { byKey[t.key] = t; var cl = t.html ? cleanInline : plainText; t.enClean = cl(t.en); t.esClean = cl(t.es); });
       function refreshSave() {
         var n = Object.keys(changes).length;
         saveBtn.disabled = !n;
         saveBtn.textContent = n ? 'Guardar cambios (' + n + ')' : 'Guardar cambios';
         state.dirty = n > 0;
       }
+      function track(key, lang, value) {
+        var t = byKey[key];
+        var c = changes[key] || { key: key, en: t.en, es: t.es };
+        c[lang] = value;
+        var same = (c.en === t.enClean || c.en === t.en) && (c.es === t.esClean || c.es === t.es);
+        if (same) delete changes[key]; else changes[key] = c;
+        var row = rowsEl.querySelector('[data-key="' + (window.CSS && CSS.escape ? CSS.escape(key) : key) + '"]');
+        if (row) row.classList.toggle('is-dirty', !!changes[key]);
+        refreshSave();
+      }
       function render() {
         var q = st.q.toLowerCase();
+        var plain = function (s) { return String(s || '').replace(/<[^>]+>/g, ' ').toLowerCase(); };
         var rows = all.filter(function (t) {
-          return (q ? (t.key + ' ' + t.en + ' ' + t.es).toLowerCase().indexOf(q) !== -1 : t.group === st.group);
+          return q ? (t.key + ' ' + plain(t.en) + ' ' + plain(t.es)).indexOf(q) !== -1 : t.group === st.group;
         }).slice(0, 400);
-        rowsEl.innerHTML = rows.length ? rows.map(function (t) {
+        rowsEl.innerHTML = rows.length ? '' : '<div class="saw-card saw-empty">Sin resultados.</div>';
+        rows.forEach(function (t) {
           var c = changes[t.key] || {};
-          return '<div class="saw-text-row' + (changes[t.key] ? ' is-dirty' : '') + '" data-key="' + esc(t.key) + '"><div><code>' + esc(t.key) + '</code></div>' +
-            '<div><span class="saw-text-row__lang">EN</span><textarea class="saw-textarea" data-lang="en" aria-label="' + esc(t.key) + ' inglés">' + esc(c.en != null ? c.en : t.en) + '</textarea></div>' +
-            '<div><span class="saw-text-row__lang">ES</span><textarea class="saw-textarea" data-lang="es" aria-label="' + esc(t.key) + ' español">' + esc(c.es != null ? c.es : t.es) + '</textarea></div></div>';
-        }).join('') : '<div class="saw-card saw-empty">Sin resultados.</div>';
+          var row = document.createElement('div');
+          row.className = 'saw-text-row' + (changes[t.key] ? ' is-dirty' : '') + (t.html ? ' saw-text-row--rich' : '');
+          row.setAttribute('data-key', t.key);
+          row.innerHTML = '<div><code data-no-i18n>' + esc(t.key) + '</code></div><div data-col="en"><span class="saw-text-row__lang">EN</span></div><div data-col="es"><span class="saw-text-row__lang">ES</span></div>';
+          ['en', 'es'].forEach(function (lang) {
+            var value = c[lang] != null ? c[lang] : t[lang];
+            var cell = $('[data-col="' + lang + '"]', row);
+            var hk = t.key + '|' + lang;
+            cell.appendChild(inlineEditor(value, t.key + (lang === 'en' ? ' inglés' : ' español'), function (v) { track(t.key, lang, v); },
+              { plain: !t.html, history: histories[hk] || (histories[hk] = []) }));
+          });
+          rowsEl.appendChild(row);
+        });
       }
-      rowsEl.addEventListener('input', function (e) {
-        var ta = e.target.closest('textarea[data-lang]');
-        if (!ta) return;
-        var row = ta.closest('[data-key]');
-        var key = row.getAttribute('data-key');
-        var orig = all.find(function (t) { return t.key === key; });
-        var en = $('[data-lang="en"]', row).value;
-        var es = $('[data-lang="es"]', row).value;
-        if (en === orig.en && es === orig.es) delete changes[key];
-        else changes[key] = { key: key, en: en, es: es };
-        row.classList.toggle('is-dirty', !!changes[key]);
-        refreshSave();
-      });
       $$('[data-group]', view()).forEach(function (b) {
         b.addEventListener('click', function () {
           st.group = b.getAttribute('data-group'); st.q = ''; $('[data-q]', view()).value = '';
@@ -754,14 +1015,17 @@
           render();
         });
       });
-      var t;
-      $('[data-q]', view()).addEventListener('input', function (e) { clearTimeout(t); t = setTimeout(function () { st.q = e.target.value.trim(); render(); }, 250); });
+      var tm;
+      $('[data-q]', view()).addEventListener('input', function (e) { clearTimeout(tm); tm = setTimeout(function () { st.q = e.target.value.trim(); render(); }, 250); });
       saveBtn.addEventListener('click', function () {
         var list = Object.keys(changes).map(function (k) { return changes[k]; });
         saveBtn.disabled = true;
         api('PUT', '/admin/texts', { changes: list }).then(function () {
-          list.forEach(function (c) { var o = all.find(function (x) { return x.key === c.key; }); o.en = c.en; o.es = c.es; });
-          changes = {};
+          return api('GET', '/admin/texts');
+        }).then(function (fresh) {
+          all = fresh.data; byKey = {};
+          all.forEach(function (t) { byKey[t.key] = t; var cl = t.html ? cleanInline : plainText; t.enClean = cl(t.en); t.esClean = cl(t.es); });
+          changes = {}; histories = {};
           refreshSave();
           render();
           toast('Textos guardados. Recargue el sitio para verlos.', 'ok');
@@ -778,7 +1042,6 @@
   /* ======================================================================
      File repository (OneDrive) — roles admin, editor, uploader
      ====================================================================== */
-  var REPO_LANGS = { en: 'Inglés', es: 'Español', other: 'Otro' };
 
   function fileTypeBadge(f) {
     var ext = (f.file_name.split('.').pop() || '').toLowerCase();
@@ -808,211 +1071,334 @@
     });
   }
 
-  function repositoryView() {
-    setTitle('Repositorio de archivos');
-    var st = { q: '', category: '', type: '', lang: '', page: 1, sort: 'created_at', dir: 'desc' };
-    var info = null;
-    var cats = [];
-    var picked = [];
+  /* ----------------------------------------------------------------------
+     Repository (client review, Nov 2026)
+     · Users (uploader / client): only their own folder; they just add files (no title, tags or language).
+     · Admin / editor: one folder per user (#/repository), open a folder to see and add its files.
+     ---------------------------------------------------------------------- */
+  var isOwnFilesUser = function () { return !state.features.content; };
 
-    // Result of the OneDrive connection round trip (#/repository?onedrive=...)
+  /** Tabs shown to users at the top of Files and My account (as in the client's reference) */
+  function userTabs(active) {
+    if (!isOwnFilesUser()) return '';
+    return '<nav class="saw-tabs" aria-label="Secciones">' +
+      '<a class="saw-tabs__tab' + (active === 'files' ? ' is-active' : '') + '" href="#/repository">Archivos</a>' +
+      '<a class="saw-tabs__tab' + (active === 'account' ? ' is-active' : '') + '" href="#/account">Mi cuenta</a></nav>';
+  }
+
+  function repositoryView(parts) {
     var flag = new URLSearchParams((location.hash.split('?')[1] || '')).get('onedrive');
     if (flag) {
       var msgs = { connected: ['Cuenta de OneDrive conectada.', 'ok'], denied: ['Se canceló la conexión con OneDrive.', 'error'], state: ['La solicitud de conexión expiró. Intente de nuevo.', 'error'], error: ['No se pudo conectar OneDrive. Revise las credenciales de la app.', 'error'] };
       if (msgs[flag]) toast(msgs[flag][0], msgs[flag][1]);
       history.replaceState(null, '', '#/repository');
     }
+    if (isOwnFilesUser()) return folderView(null);
+    if (parts && parts[1] === 'u' && parts[2]) return folderView(Number(parts[2]));
+    return foldersView();
+  }
 
-    view().innerHTML =
-      '<section class="saw-card saw-repo-status" data-status><div class="saw-loading">Verificando almacenamiento…</div></section>' +
-      '<section class="saw-card saw-repo-upload"><h2>Subir archivos</h2>' +
-        '<label class="saw-drop" data-drop><input type="file" multiple hidden data-file>' +
-          '<strong>Arrastre imágenes o documentos aquí</strong> o haga clic para elegirlos<br><span class="saw-muted" data-limits></span></label>' +
-        '<ul class="saw-repo-files" data-picked></ul>' +
-        '<form class="saw-form" data-meta novalidate>' +
-          '<div class="saw-field" data-field="title"><label for="r-title">Título</label><input class="saw-input" id="r-title" name="title" maxlength="255" placeholder="Opcional (si sube varios archivos se usa el nombre de cada uno)"><span class="saw-field__error" data-error></span></div>' +
-          '<div class="saw-field saw-field--half" data-field="category"><label for="r-category">Categoría (carpeta)</label><input class="saw-input" id="r-category" name="category" maxlength="120" list="r-cats" placeholder="Ej. Reportes 2026"><datalist id="r-cats"></datalist><span class="saw-field__help">Se crea como subcarpeta en el repositorio.</span><span class="saw-field__error" data-error></span></div>' +
-          '<div class="saw-field saw-field--half" data-field="lang"><label for="r-lang">Idioma</label><select class="saw-select" id="r-lang" name="lang"><option value="">—</option><option value="es">Español</option><option value="en">Inglés</option><option value="other">Otro</option></select></div>' +
-          '<div class="saw-field" data-field="tags"><label for="r-tags">Etiquetas</label><input class="saw-input" id="r-tags" name="tags" maxlength="500" placeholder="Separadas por comas: reservas, cliente X, 2026"><span class="saw-field__error" data-error></span></div>' +
-          '<div class="saw-field" data-field="description"><label for="r-desc">Descripción</label><textarea class="saw-textarea" id="r-desc" name="description" maxlength="5000"></textarea><span class="saw-field__error" data-error></span></div>' +
-        '</form>' +
-        '<div class="saw-progress" data-progress hidden><span></span></div>' +
-        '<div class="saw-form-actions"><button class="saw-btn saw-btn--gold" type="button" data-upload disabled>Subir archivos</button><button class="saw-btn saw-btn--ghost" type="button" data-clear-picked hidden>Limpiar selección</button></div>' +
-      '</section>' +
-      '<div class="saw-toolbar">' +
-        '<input class="saw-input saw-toolbar__grow" type="search" placeholder="Buscar por nombre, título, descripción o etiqueta…" data-q aria-label="Buscar archivos">' +
-        '<select class="saw-select saw-select--auto" data-cat aria-label="Categoría"><option value="">Categoría: todas</option></select>' +
-        '<select class="saw-select saw-select--auto" data-type aria-label="Tipo"><option value="">Tipo: todos</option><option value="image">Imágenes</option><option value="document">Documentos</option></select>' +
-        '<select class="saw-select saw-select--auto" data-lang aria-label="Idioma"><option value="">Idioma: todos</option><option value="es">Español</option><option value="en">Inglés</option><option value="other">Otro</option></select>' +
-      '</div>' +
-      '<div class="saw-table-wrap"><table class="saw-table"><thead><tr>' +
-        '<th><button type="button" data-sort="title" aria-sort="none">Archivo</button></th>' +
-        '<th><button type="button" data-sort="category" aria-sort="none">Categoría</button></th>' +
-        '<th>Idioma</th><th><button type="button" data-sort="size_bytes" aria-sort="none">Tamaño</button></th>' +
-        '<th>Subido por</th><th><button type="button" data-sort="created_at" aria-sort="descending">Fecha</button></th><th class="sr-only">Acciones</th>' +
-      '</tr></thead><tbody data-rows><tr><td colspan="7" class="saw-loading">Cargando…</td></tr></tbody></table></div>' +
-      '<div class="saw-pager" data-pager></div>';
-
-    var root = view();
-    var fileInput = $('[data-file]', root);
-    var drop = $('[data-drop]', root);
-    var uploadBtn = $('[data-upload]', root);
-
-    /* ---- storage status ---- */
-    function loadStatus() {
-      api('GET', '/admin/repository/status').then(function (res) {
-        info = res.data;
-        fileInput.setAttribute('accept', info.extensions.join(','));
-        $('[data-limits]', root).textContent = info.extensions.map(function (e) { return e.slice(1).toUpperCase(); }).join(', ') + ' · máximo ' + info.maxMb + ' MB por archivo';
-        var dot = info.connected ? 'is-ok' : info.configured ? 'is-bad' : '';
-        // Uploaders (ownFilesOnly) never see which account, drive or folder stores the files
-        var where = info.ownFilesOnly ? 'Mis archivos'
-          : info.driver === 'onedrive' ? 'OneDrive' + (info.rootFolder ? ' · carpeta «' + info.rootFolder + '»' : '') : 'Servidor local';
-        var quota = info.quota && info.quota.total ? ' · espacio usado ' + formatSize(info.quota.used) + ' de ' + formatSize(info.quota.total) : '';
-        var adminBtns = '';
-        if (state.features.repositorySettings && info.driver === 'onedrive') {
-          if (info.auth === 'delegated' && info.configured && !info.connected) adminBtns += '<button class="saw-btn saw-btn--gold" type="button" data-connect>Conectar OneDrive</button>';
-          if (info.auth === 'delegated' && info.connected) adminBtns += '<button class="saw-btn saw-btn--ghost" type="button" data-disconnect>Desconectar</button>';
-          if (info.connected) adminBtns += '<button class="saw-btn saw-btn--ghost" type="button" data-sync>Sincronizar con OneDrive</button>';
-        }
-        $('[data-status]', root).innerHTML =
-          '<div class="saw-repo-status__main"><span class="saw-repo-status__dot ' + dot + '"></span><div><strong>' + esc(where) + '</strong>' +
-          (info.account ? ' <span class="saw-muted">(' + esc(info.account) + ')</span>' : '') +
-          '<div class="saw-repo-status__meta">' + esc(info.message) + ' · ' + info.files + ' archivo' + (info.files === 1 ? '' : 's') + ' (' + formatSize(info.bytes) + ')' + esc(quota) + '</div></div></div>' + adminBtns;
-        bindStatusButtons();
-      }).catch(function (err) { $('[data-status]', root).innerHTML = '<span class="saw-repo-status__dot is-bad"></span> ' + esc(err.message); });
-    }
-    function bindStatusButtons() {
-      var c = $('[data-connect]', root);
-      if (c) c.addEventListener('click', function () {
-        api('POST', '/admin/repository/onedrive/connect').then(function (r) { window.location.href = r.url; }).catch(errorToast);
-      });
-      var d = $('[data-disconnect]', root);
+  /* ---- storage status card (admin / editor) ---- */
+  function statusCard(root, onChange) {
+    var box = $('[data-status]', root);
+    if (!box) return;
+    api('GET', '/admin/repository/status').then(function (res) {
+      var info = res.data;
+      var dot = info.connected ? 'is-ok' : info.configured ? 'is-bad' : '';
+      var where = info.driver === 'onedrive' ? 'OneDrive' + (info.rootFolder ? ' · carpeta «' + info.rootFolder + '»' : '') : 'Servidor local';
+      var quota = info.quota && info.quota.total ? ' · espacio usado ' + formatSize(info.quota.used) + ' de ' + formatSize(info.quota.total) : '';
+      var btns = '';
+      if (state.features.repositorySettings && info.driver === 'onedrive') {
+        if (info.auth === 'delegated' && info.configured && !info.connected) btns += '<button class="saw-btn saw-btn--gold" type="button" data-connect>Conectar OneDrive</button>';
+        if (info.auth === 'delegated' && info.connected) btns += '<button class="saw-btn saw-btn--ghost" type="button" data-disconnect>Desconectar</button>';
+        if (info.connected) btns += '<button class="saw-btn saw-btn--ghost" type="button" data-sync>Sincronizar con OneDrive</button>';
+      }
+      box.innerHTML = '<div class="saw-repo-status__main"><span class="saw-repo-status__dot ' + dot + '"></span><div><strong>' + esc(where) + '</strong>' +
+        (info.account ? ' <span class="saw-muted">(' + esc(info.account) + ')</span>' : '') +
+        '<div class="saw-repo-status__meta">' + esc(info.message) + ' · ' + info.files + ' archivo' + (info.files === 1 ? '' : 's') + ' (' + formatSize(info.bytes) + ')' + esc(quota) + '</div></div></div>' + btns;
+      var c = $('[data-connect]', box);
+      if (c) c.addEventListener('click', function () { api('POST', '/admin/repository/onedrive/connect').then(function (r) { window.location.href = r.url; }).catch(errorToast); });
+      var d = $('[data-disconnect]', box);
       if (d) d.addEventListener('click', function () {
         confirmDialog('Desconectar OneDrive', 'Los archivos permanecen en OneDrive, pero no se podrán subir ni descargar hasta volver a conectar la cuenta.', 'Desconectar', true).then(function (ok) {
-          if (ok) api('DELETE', '/admin/repository/onedrive/connection').then(function () { toast('OneDrive desconectado.', 'ok'); loadStatus(); }).catch(errorToast);
+          if (ok) api('DELETE', '/admin/repository/onedrive/connection').then(function () { toast('OneDrive desconectado.', 'ok'); statusCard(root, onChange); }).catch(errorToast);
         });
       });
-      var s = $('[data-sync]', root);
+      var s = $('[data-sync]', box);
       if (s) s.addEventListener('click', function () {
         s.disabled = true; s.textContent = 'Sincronizando…';
         api('POST', '/admin/repository/sync').then(function (r) {
           toast('Sincronizado: ' + r.data.added + ' nuevos, ' + r.data.updated + ' actualizados, ' + r.data.missing + ' no encontrados.', 'ok');
-          loadStatus(); loadCats(); load();
+          statusCard(root, onChange); if (onChange) onChange();
         }).catch(errorToast).finally(function () { s.disabled = false; s.textContent = 'Sincronizar con OneDrive'; });
       });
+    }).catch(function (err) { box.innerHTML = '<span class="saw-repo-status__dot is-bad"></span> ' + esc(err.message); });
+  }
+
+  var FOLDER_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" fill="currentColor"/></svg>';
+
+  /* ---- Admin / editor: one folder per user ---- */
+  function foldersView() {
+    setTitle('Repositorio de archivos');
+    view().innerHTML =
+      '<section class="saw-card saw-repo-status" data-status><div class="saw-loading">Verificando almacenamiento…</div></section>' +
+      '<section class="saw-card saw-files">' +
+        '<div class="saw-files__bar"><nav class="saw-crumbs" aria-label="Ruta"><span class="saw-crumbs__home" aria-hidden="true">⌂</span><span>Inicio</span></nav>' +
+          '<div class="saw-files__tools"><input class="saw-input saw-input--sm" type="search" placeholder="Buscar usuario o correo…" data-q aria-label="Buscar carpeta">' +
+          '<button class="saw-icon-btn" type="button" data-refresh aria-label="Actualizar" title="Actualizar">↻</button></div></div>' +
+        '<div class="saw-folders" data-folders><div class="saw-loading">Cargando…</div></div>' +
+      '</section>';
+    var root = view();
+    var all = [];
+    statusCard(root, load);
+    function render(q) {
+      var list = all.filter(function (f) { return !q || (f.name + ' ' + f.email).toLowerCase().indexOf(q) !== -1; });
+      $('[data-folders]', root).innerHTML = list.length ? list.map(function (f) {
+        return '<a class="saw-folder" href="#/repository/u/' + f.id + '">' + FOLDER_ICON +
+          '<span class="saw-folder__text" data-no-i18n><strong>' + esc(f.name) + '</strong><span>' + esc(f.email) + '</span></span>' +
+          '<span class="saw-folder__count" title="' + formatSize(f.bytes) + '">' + f.files + '</span></a>';
+      }).join('') : '<p class="saw-empty">' + (q ? 'Ninguna carpeta coincide con la búsqueda.' : 'Todavía no hay usuarios con carpeta. Cree usuarios con el rol «Carga de archivos» en Sistema › Usuarios.') + '</p>';
+    }
+    function load() {
+      api('GET', '/admin/repository/folders').then(function (res) { all = res.data; render(($('[data-q]', root).value || '').trim().toLowerCase()); }).catch(errorToast);
+    }
+    $('[data-q]', root).addEventListener('input', function (e) { render(e.target.value.trim().toLowerCase()); });
+    $('[data-refresh]', root).addEventListener('click', load);
+    load();
+  }
+
+  /* ---- Toolbar icons (files grid) ---- */
+  var ICONS = {
+    home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 4l8.5 6.5V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+    search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    sort: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16M12 4v16M18 4v16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="4" y="13" width="4" height="3" rx="1" fill="currentColor"/><rect x="10" y="7" width="4" height="3" rx="1" fill="currentColor"/><rect x="16" y="15" width="4" height="3" rx="1" fill="currentColor"/></svg>',
+    more: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/></svg>',
+    refresh: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 13a8 8 0 0 0 14.6 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5 3v4h4M19 21v-4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    info: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.2" fill="currentColor"/></svg>',
+  };
+  var tr = function (s) { return window.SAW_I18N ? SAW_I18N.t(s) : s; };
+
+  /* Small dropdown menu anchored to a button: items = [{ label, checked, run }] */
+  function popMenu(btn, items) {
+    var old = document.querySelector('.saw-menu');
+    if (old) { var same = old._btn === btn; old._close(); if (same) return; }
+    var menu = document.createElement('div');
+    menu.className = 'saw-menu';
+    menu.setAttribute('role', 'menu');
+    menu.innerHTML = items.map(function (it, i) {
+      return '<button type="button" role="menuitem" data-i="' + i + '"' + (it.checked ? ' aria-checked="true" class="is-checked"' : '') + '>' + esc(it.label) + '</button>';
+    }).join('');
+    document.body.appendChild(menu);
+    var r = btn.getBoundingClientRect();
+    menu.style.top = (r.bottom + window.scrollY + 6) + 'px';
+    menu.style.left = Math.max(8, Math.min(r.right + window.scrollX - menu.offsetWidth, document.documentElement.clientWidth - menu.offsetWidth - 8)) + 'px';
+    btn.setAttribute('aria-expanded', 'true');
+    var close = function () {
+      menu.remove(); btn.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('mousedown', outside, true); document.removeEventListener('keydown', key, true);
+      window.removeEventListener('hashchange', close);
+    };
+    var outside = function (e) { if (!menu.contains(e.target) && !btn.contains(e.target)) close(); };
+    var key = function (e) { if (e.key === 'Escape') { close(); btn.focus(); } };
+    menu._btn = btn; menu._close = close;
+    document.addEventListener('mousedown', outside, true); document.addEventListener('keydown', key, true);
+    window.addEventListener('hashchange', close);
+    $$('[data-i]', menu).forEach(function (b) { b.addEventListener('click', function () { close(); items[Number(b.getAttribute('data-i'))].run(); }); });
+    var first = $('button', menu); if (first) first.focus();
+  }
+
+  var FILE_SORTS = [
+    { label: 'Más recientes', sort: 'created_at', dir: 'desc' },
+    { label: 'Más antiguos', sort: 'created_at', dir: 'asc' },
+    { label: 'Nombre (A–Z)', sort: 'file_name', dir: 'asc' },
+    { label: 'Nombre (Z–A)', sort: 'file_name', dir: 'desc' },
+    { label: 'Tamaño (mayor primero)', sort: 'size_bytes', dir: 'desc' },
+    { label: 'Tamaño (menor primero)', sort: 'size_bytes', dir: 'asc' },
+  ];
+
+  /* ---- One folder: the user's own (ownerId null, card grid) or, for admin, a given user's (table) ---- */
+  function folderView(ownerId) {
+    var mine = ownerId === null;
+    var owner = null;
+    var info = null;
+    setTitle(mine ? 'Mis archivos' : 'Carpeta');
+    var tools = mine
+      ? '<div class="saw-files__tools saw-files__tools--icons">' +
+          '<input class="saw-input saw-input--sm saw-files__search" type="search" placeholder="Buscar archivo…" data-q aria-label="Buscar archivo" hidden>' +
+          '<button class="saw-tool" type="button" data-search-toggle aria-label="Buscar" title="Buscar">' + ICONS.search + '</button>' +
+          '<button class="saw-tool" type="button" data-sort aria-label="Ordenar" title="Ordenar" aria-haspopup="menu" aria-expanded="false">' + ICONS.sort + '</button>' +
+          '<button class="saw-tool" type="button" data-more aria-label="Más opciones" title="Más opciones" aria-haspopup="menu" aria-expanded="false">' + ICONS.more + '</button>' +
+          '<button class="saw-tool" type="button" data-refresh aria-label="Actualizar" title="Actualizar">' + ICONS.refresh + '</button>' +
+        '</div>'
+      : '<div class="saw-files__tools"><input class="saw-input saw-input--sm" type="search" placeholder="Buscar archivo…" data-q aria-label="Buscar archivo">' +
+          '<button class="saw-icon-btn" type="button" data-refresh aria-label="Actualizar" title="Actualizar">↻</button></div>';
+    view().innerHTML = userTabs('files') +
+      (mine ? '' : '<section class="saw-card saw-repo-status" data-status><div class="saw-loading">Verificando almacenamiento…</div></section>') +
+      '<section class="saw-card saw-files' + (mine ? ' saw-files--grid' : '') + '">' +
+        '<div class="saw-files__bar"><nav class="saw-crumbs" aria-label="Ruta">' +
+          (mine ? '<span class="saw-crumbs__home" aria-hidden="true">' + ICONS.home + '</span><span aria-hidden="true">›</span><span>Mi carpeta</span>'
+                : '<a href="#/repository" class="saw-crumbs__home" aria-label="Todas las carpetas">⌂</a><a href="#/repository">Inicio</a><span aria-hidden="true">›</span><span data-owner data-no-i18n>…</span>') +
+        '</nav>' + tools + '</div>' +
+        (mine
+          ? '<div class="saw-fgrid" data-rows aria-live="polite"><div class="saw-loading">Cargando…</div></div>'
+          : '<div class="saw-table-wrap saw-table-wrap--flat"><table class="saw-table"><thead><tr><th>Archivo</th><th>Tamaño</th><th>Fecha</th><th class="sr-only">Acciones</th></tr></thead>' +
+            '<tbody data-rows><tr><td colspan="4" class="saw-loading">Cargando…</td></tr></tbody></table></div>') +
+        '<div class="saw-pager" data-pager></div>' +
+      '</section>' +
+      '<section class="saw-card saw-addfiles" data-drop>' +
+        '<input type="file" multiple hidden data-file>' +
+        '<input type="file" multiple hidden webkitdirectory data-folder>' +
+        '<div><h2>Agregar archivos</h2>' +
+          (mine
+            ? '<p><button type="button" class="saw-link" data-pick-folder>O seleccione una carpeta</button></p><p class="saw-muted saw-addfiles__hint">También puede arrastrar archivos aquí. <span data-limits></span></p>'
+            : '<p class="saw-muted">Arrastre los archivos aquí o <button type="button" class="saw-link" data-pick>elija desde su equipo</button>. <span data-limits></span></p>') +
+        '<div class="saw-progress" data-progress hidden><span></span></div></div>' +
+        '<button class="saw-addfiles__btn" type="button" data-pick aria-label="Agregar archivos" title="Agregar archivos">+</button>' +
+      '</section>';
+    var root = view();
+    var st = { q: '', page: 1, sort: 'created_at', dir: 'desc' };
+    var fileInput = $('[data-file]', root);
+    var folderInput = $('[data-folder]', root);
+    var drop = $('[data-drop]', root);
+    if (!mine) statusCard(root, load);
+
+    api('GET', '/admin/repository/status').then(function (res) {
+      info = res.data;
+      fileInput.setAttribute('accept', info.extensions.join(','));
+      $('[data-limits]', root).textContent = info.extensions.map(function (e) { return e.slice(1).toUpperCase(); }).join(', ') + ' · máximo ' + info.maxMb + ' MB por archivo.';
+    }).catch(function () {});
+    if (!mine) {
+      api('GET', '/admin/repository/folders').then(function (res) {
+        owner = res.data.filter(function (f) { return f.id === ownerId; })[0];
+        var label = owner ? owner.name + ' (' + owner.email + ')' : 'Usuario #' + ownerId;
+        $('[data-owner]', root).textContent = label;
+        setTitle(owner ? owner.name : 'Carpeta');
+      }).catch(errorToast);
     }
 
-    function loadCats() {
-      api('GET', '/admin/repository/categories').then(function (res) {
-        cats = res.data;
-        $('#r-cats').innerHTML = cats.map(function (c) { return '<option value="' + esc(c.category) + '">'; }).join('');
-        $('[data-cat]', root).innerHTML = '<option value="">Categoría: todas</option>' + cats.map(function (c) {
-          return '<option value="' + esc(c.category) + '"' + (st.category === c.category ? ' selected' : '') + '>' + esc(c.category) + ' (' + c.n + ')</option>';
-        }).join('');
-      }).catch(function () {});
-    }
-
-    /* ---- picking files ---- */
-    function renderPicked() {
-      $('[data-picked]', root).innerHTML = picked.map(function (f, i) {
-        return '<li><span>' + esc(f.name) + ' <span class="saw-muted">· ' + formatSize(f.size) + '</span></span><button class="saw-btn saw-btn--ghost saw-btn--sm" type="button" data-unpick="' + i + '">Quitar</button></li>';
-      }).join('');
-      $$('[data-unpick]', root).forEach(function (b) { b.addEventListener('click', function () { picked.splice(Number(b.getAttribute('data-unpick')), 1); renderPicked(); }); });
-      uploadBtn.disabled = !picked.length;
-      uploadBtn.textContent = picked.length ? 'Subir ' + picked.length + ' archivo' + (picked.length > 1 ? 's' : '') : 'Subir archivos';
-      $('[data-clear-picked]', root).hidden = !picked.length;
-      state.dirty = picked.length > 0;
-    }
-    function addFiles(list) {
+    /* upload: files only, straight into the folder; sent in batches of 10 (the API's limit per request),
+       so a whole folder can be added at once */
+    function upload(list) {
       var max = info ? info.maxMb : 100;
       var exts = info ? info.extensions : null;
+      var files = [], skipped = [];
       Array.prototype.forEach.call(list, function (f) {
+        if (/^\./.test(f.name)) return; // hidden system files inside folders (.DS_Store…)
         var ext = '.' + (f.name.split('.').pop() || '').toLowerCase();
-        if (exts && exts.indexOf(ext) === -1) return toast('Tipo no permitido: ' + f.name, 'error');
-        if (f.size > max * 1048576) return toast('Demasiado grande (máx. ' + max + ' MB): ' + f.name, 'error');
-        if (picked.length >= 10) return toast('Máximo 10 archivos por carga.', 'error');
-        picked.push(f);
+        if (exts && exts.indexOf(ext) === -1) return skipped.push(tr('Tipo no permitido:') + ' ' + f.name);
+        if (f.size > max * 1048576) return skipped.push(tr('Demasiado grande (máx.') + ' ' + max + ' MB): ' + f.name);
+        files.push(f);
       });
-      renderPicked();
-    }
-    fileInput.addEventListener('change', function () { addFiles(fileInput.files); fileInput.value = ''; });
-    ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('is-over'); }); });
-    ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('is-over'); }); });
-    drop.addEventListener('drop', function (e) { addFiles(e.dataTransfer.files); });
-    $('[data-clear-picked]', root).addEventListener('click', function () { picked = []; renderPicked(); });
-
-    uploadBtn.addEventListener('click', function () {
-      var form = $('[data-meta]', root);
-      var fd = new FormData();
-      ['title', 'category', 'lang', 'tags', 'description'].forEach(function (n) { fd.append(n, form.elements[n].value); });
-      picked.forEach(function (f) { fd.append('files', f); });
+      if (skipped.length === 1) toast(skipped[0], 'error');
+      else if (skipped.length > 1) toast(skipped.length + ' archivos omitidos (tipo no permitido o demasiado grandes).', 'error');
+      if (!files.length) return;
+      var batches = [];
+      for (var i = 0; i < files.length; i += 10) batches.push(files.slice(i, i + 10));
+      var total = files.reduce(function (s, f) { return s + f.size; }, 0) || 1;
+      var done = 0, saved = 0;
       var bar = $('[data-progress]', root);
       bar.hidden = false;
-      uploadBtn.disabled = true;
-      uploadBtn.textContent = 'Subiendo…';
-      xhrUpload(API + '/admin/repository', fd, function (p) { $('span', bar).style.width = Math.round(p * 100) + '%'; })
-        .then(function (out) { return out; }, function (err) { if (err.data && err.data.saved) return err.data; throw err; })
-        .then(function (out) {
-          if (out.saved.length) toast(out.saved.length + ' archivo(s) guardado(s)' + (info && info.driver === 'onedrive' ? ' en OneDrive.' : '.'), 'ok');
-          (out.rejected || []).forEach(function (r) { toast(r.name + ': ' + r.message, 'error'); });
-          picked = [];
-          form.reset();
-          renderPicked();
-          loadStatus(); loadCats(); st.page = 1; load();
-        })
-        .catch(function (err) {
-          (err.errors || []).forEach(function (e) { var fl = $('[data-field="' + e.field + '"]', form); if (fl) { fl.classList.add('is-invalid'); $('[data-error]', fl).textContent = e.message; } });
-          errorToast(err);
-          renderPicked();
-        })
-        .finally(function () { setTimeout(function () { bar.hidden = true; $('span', bar).style.width = '0'; }, 600); });
-    });
+      drop.classList.add('is-busy');
+      batches.reduce(function (chain, batch) {
+        return chain.then(function () {
+          var fd = new FormData();
+          if (!mine) fd.append('owner', String(ownerId));
+          batch.forEach(function (f) { fd.append('files', f); });
+          var size = batch.reduce(function (s, f) { return s + f.size; }, 0);
+          return xhrUpload(API + '/admin/repository', fd, function (p) { $('span', bar).style.width = Math.round((done + p * size) / total * 100) + '%'; })
+            .then(function (out) { return out; }, function (err) { if (err.data && err.data.saved) return err.data; throw err; })
+            .then(function (out) {
+              done += size; saved += out.saved.length;
+              (out.rejected || []).forEach(function (r) { toast(r.name + ': ' + r.message, 'error'); });
+            });
+        });
+      }, Promise.resolve())
+        .catch(errorToast)
+        .finally(function () {
+          if (saved) toast(saved + ' archivo' + (saved > 1 ? 's agregados.' : ' agregado.'), 'ok');
+          st.page = 1; load(); if (!mine) statusCard(root, load);
+          drop.classList.remove('is-busy');
+          setTimeout(function () { bar.hidden = true; $('span', bar).style.width = '0'; }, 600);
+        });
+    }
+    var pickFiles = function () { fileInput.click(); };
+    var pickFolder = function () { folderInput.click(); };
+    $$('[data-pick]', root).forEach(function (b) { b.addEventListener('click', pickFiles); });
+    $$('[data-pick-folder]', root).forEach(function (b) { b.addEventListener('click', pickFolder); });
+    fileInput.addEventListener('change', function () { upload(fileInput.files); fileInput.value = ''; });
+    folderInput.addEventListener('change', function () { upload(folderInput.files); folderInput.value = ''; });
+    ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('is-over'); }); });
+    ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('is-over'); }); });
+    drop.addEventListener('drop', function (e) { upload(e.dataTransfer.files); });
 
-    /* ---- list ---- */
     var t;
-    $('[data-q]', root).addEventListener('input', function (e) { clearTimeout(t); t = setTimeout(function () { st.q = e.target.value; st.page = 1; load(); }, 300); });
-    $('[data-cat]', root).addEventListener('change', function (e) { st.category = e.target.value; st.page = 1; load(); });
-    $('[data-type]', root).addEventListener('change', function (e) { st.type = e.target.value; st.page = 1; load(); });
-    $('[data-lang]', root).addEventListener('change', function (e) { st.lang = e.target.value; st.page = 1; load(); });
-    $$('[data-sort]', root).forEach(function (b) {
-      b.addEventListener('click', function () {
-        var name = b.getAttribute('data-sort');
-        st.dir = st.sort === name && st.dir === 'desc' ? 'asc' : 'desc';
-        st.sort = name;
-        $$('[data-sort]', root).forEach(function (x) { x.setAttribute('aria-sort', x === b ? (st.dir === 'asc' ? 'ascending' : 'descending') : 'none'); });
-        load();
+    var q = $('[data-q]', root);
+    q.addEventListener('input', function (e) { clearTimeout(t); t = setTimeout(function () { st.q = e.target.value; st.page = 1; load(); }, 300); });
+    $('[data-refresh]', root).addEventListener('click', function () { load(); });
+    if (mine) {
+      var toggle = $('[data-search-toggle]', root);
+      toggle.addEventListener('click', function () {
+        if (q.hidden) { q.hidden = false; toggle.classList.add('is-on'); q.focus(); }
+        else if (!q.value) { q.hidden = true; toggle.classList.remove('is-on'); }
+        else q.focus();
       });
-    });
+      q.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { q.value = ''; q.hidden = true; toggle.classList.remove('is-on'); toggle.focus(); if (st.q) { st.q = ''; st.page = 1; load(); } }
+      });
+      $('[data-sort]', root).addEventListener('click', function (e) {
+        popMenu(e.currentTarget, FILE_SORTS.map(function (o) {
+          return { label: tr(o.label), checked: o.sort === st.sort && o.dir === st.dir, run: function () { st.sort = o.sort; st.dir = o.dir; st.page = 1; load(); } };
+        }));
+      });
+      $('[data-more]', root).addEventListener('click', function (e) {
+        popMenu(e.currentTarget, [
+          { label: tr('Subir archivos'), run: pickFiles },
+          { label: tr('Subir una carpeta'), run: pickFolder },
+        ]);
+      });
+    }
 
     function load() {
-      var p = new URLSearchParams({ page: st.page, sort: st.sort, dir: st.dir });
-      ['q', 'category', 'type', 'lang'].forEach(function (k) { if (st[k]) p.set(k, st[k]); });
+      var p = new URLSearchParams({ page: st.page, sort: st.sort, dir: st.dir, limit: mine ? 50 : 25 });
+      if (st.q) p.set('q', st.q);
+      if (!mine) p.set('owner', String(ownerId));
       api('GET', '/admin/repository?' + p).then(function (out) {
         var rows = $('[data-rows]', root);
         if (!rows) return;
-        rows.innerHTML = out.data.length ? out.data.map(function (f) {
-          // Previews: local files, and uploaders' files (the API streams them, whatever the storage)
-          var icon = /^image\//.test(f.mime_type) && (f.storage === 'local' || !f.storage)
-            ? '<img class="saw-thumb" src="' + esc(repoFileUrl(f, true)) + '" alt="" loading="lazy">' : fileTypeBadge(f);
-          return '<tr class="is-static" data-id="' + f.id + '">' +
-            '<td><div class="saw-file-cell">' + icon + '<span class="saw-file-cell__text"><span class="saw-file-cell__title">' + esc(f.title || f.file_name) +
-              (f.is_missing ? ' <span class="saw-badge saw-badge--bad">' + (f.storage ? 'No está en OneDrive' : 'No disponible') + '</span>' : '') + '</span><span class="saw-file-cell__name">' + esc(f.file_name) + '</span></span></div></td>' +
-            '<td>' + (f.category ? esc(f.category) : '<span class="saw-muted">—</span>') + '</td>' +
-            '<td>' + (f.lang ? esc(REPO_LANGS[f.lang]) : '<span class="saw-muted">—</span>') + '</td>' +
-            '<td>' + formatSize(Number(f.size_bytes)) + '</td>' +
-            '<td>' + esc(f.uploaded_by_name || '—') + '</td>' +
-            '<td>' + esc(formatDate(f.created_at)) + '</td>' +
-            '<td class="saw-actions-cell"><div class="saw-row-actions">' +
-              '<a class="saw-btn saw-btn--ghost saw-btn--sm" href="' + esc(repoFileUrl(f)) + '" target="_blank" rel="noopener">Descargar</a>' +
-              '<button class="saw-btn saw-btn--ghost saw-btn--sm" type="button" data-edit="' + f.id + '">Editar</button>' +
-              '<button class="saw-btn saw-btn--danger saw-btn--sm" type="button" data-del="' + f.id + '">Eliminar</button>' +
-            '</div></td></tr>';
-        }).join('') : '<tr><td colspan="7" class="saw-empty">No hay archivos' + (st.q || st.category || st.type || st.lang ? ' con estos filtros' : ' todavía') + '.</td></tr>';
         var byId = {};
         out.data.forEach(function (f) { byId[f.id] = f; });
-        $$('[data-edit]', rows).forEach(function (b) { b.addEventListener('click', function () { editFile(byId[b.getAttribute('data-edit')]); }); });
-        $$('[data-del]', rows).forEach(function (b) { b.addEventListener('click', function () { deleteFile(byId[b.getAttribute('data-del')]); }); });
+        var icon = function (f) {
+          return /^image\//.test(f.mime_type) && (f.storage === 'local' || !f.storage)
+            ? '<img class="saw-thumb" src="' + esc(repoFileUrl(f, true)) + '" alt="" loading="lazy">' : fileTypeBadge(f);
+        };
+        var empty = st.q ? 'Ningún archivo coincide con la búsqueda.' : 'Esta carpeta todavía no tiene archivos. Agréguelos abajo.';
+        if (mine) {
+          rows.innerHTML = out.data.length ? out.data.map(function (f) {
+            return '<div class="saw-fcard' + (f.is_missing ? ' is-missing' : '') + '">' +
+              '<a class="saw-fcard__main" href="' + esc(repoFileUrl(f)) + '" target="_blank" rel="noopener" title="' + esc(f.file_name) + '">' + icon(f) +
+                '<span class="saw-fcard__text" data-no-i18n><strong>' + esc(f.file_name) + '</strong>' +
+                '<span>' + formatSize(Number(f.size_bytes)) + ' · ' + esc(formatDate(f.created_at)) + '</span></span></a>' +
+              '<button class="saw-fcard__info" type="button" data-info="' + f.id + '" title="' + esc(tr('Detalles')) + '" aria-label="' + esc(tr('Detalles') + ': ' + f.file_name) + '">' + ICONS.info + '</button>' +
+            '</div>';
+          }).join('') : '<p class="saw-empty">' + empty + '</p>';
+          $$('[data-info]', rows).forEach(function (b) { b.addEventListener('click', function () { details(byId[b.getAttribute('data-info')]); }); });
+        } else {
+          rows.innerHTML = out.data.length ? out.data.map(function (f) {
+            return '<tr class="is-static">' +
+              '<td data-no-i18n><div class="saw-file-cell">' + icon(f) + '<span class="saw-file-cell__text"><span class="saw-file-cell__title">' + esc(f.file_name) +
+                (f.is_missing ? ' <span class="saw-badge saw-badge--bad">No disponible</span>' : '') + '</span>' +
+                (f.uploaded_by_name ? '<span class="saw-file-cell__name">Subido por ' + esc(f.updated_by_name || f.uploaded_by_name) + '</span>' : '') + '</span></div></td>' +
+              '<td>' + formatSize(Number(f.size_bytes)) + '</td>' +
+              '<td>' + esc(formatDate(f.created_at)) + '</td>' +
+              '<td class="saw-actions-cell"><div class="saw-row-actions">' +
+                '<a class="saw-btn saw-btn--ghost saw-btn--sm" href="' + esc(repoFileUrl(f)) + '" target="_blank" rel="noopener">Descargar</a>' +
+                '<button class="saw-btn saw-btn--ghost saw-btn--sm" type="button" data-rename="' + f.id + '">Renombrar</button>' +
+                '<button class="saw-btn saw-btn--danger saw-btn--sm" type="button" data-del="' + f.id + '">Eliminar</button>' +
+              '</div></td></tr>';
+          }).join('') : '<tr><td colspan="4" class="saw-empty">' + empty + '</td></tr>';
+          $$('[data-rename]', rows).forEach(function (b) { b.addEventListener('click', function () { renameFile(byId[b.getAttribute('data-rename')]); }); });
+          $$('[data-del]', rows).forEach(function (b) { b.addEventListener('click', function () { deleteFile(byId[b.getAttribute('data-del')]); }); });
+        }
         var m = out.meta;
         $('[data-pager]', root).innerHTML = m.total + ' archivo' + (m.total === 1 ? '' : 's') + (m.pages > 1
           ? ' · página ' + m.page + ' de ' + m.pages +
@@ -1022,56 +1408,132 @@
       }).catch(errorToast);
     }
 
-    function editFile(f) {
-      // f.storage is only sent to admin/editor; uploaders get no storage details
-      var where = !f.storage ? '' : f.storage === 'onedrive' ? 'OneDrive' : 'Servidor local';
+    /* ⓘ on a card: file details and its actions */
+    function details(f) {
+      var ext = (f.file_name.split('.').pop() || '').toUpperCase();
       var modal = openModal(
-        '<div class="saw-modal__head"><h2>Editar metadatos</h2><button class="saw-icon-btn" type="button" data-close aria-label="Cerrar">✕</button></div>' +
+        '<div class="saw-modal__head"><h2 data-no-i18n>' + esc(f.file_name) + '</h2><button class="saw-icon-btn" type="button" data-close aria-label="Cerrar">✕</button></div>' +
+        '<div class="saw-modal__body"><div class="saw-fdetails">' + fileTypeBadge(f) +
+          '<dl>' +
+            '<dt>Tipo de archivo</dt><dd data-no-i18n>' + esc(ext) + '</dd>' +
+            '<dt>Tamaño</dt><dd data-no-i18n>' + formatSize(Number(f.size_bytes)) + '</dd>' +
+            '<dt>Subido</dt><dd data-no-i18n>' + esc(formatDate(f.created_at)) + '</dd>' +
+            (f.is_missing ? '<dt>Estado</dt><dd><span class="saw-badge saw-badge--bad">No disponible</span></dd>' : '') +
+          '</dl></div></div>' +
+        '<div class="saw-modal__foot"><button class="saw-btn saw-btn--danger" type="button" data-del>Eliminar</button><span class="saw-form-actions__spacer"></span>' +
+          '<button class="saw-btn saw-btn--ghost" type="button" data-rename>Renombrar</button>' +
+          '<a class="saw-btn saw-btn--gold" href="' + esc(repoFileUrl(f)) + '" target="_blank" rel="noopener">Descargar</a></div>', true);
+      $('[data-rename]', modal.box).addEventListener('click', function () { modal.close(); renameFile(f); });
+      $('[data-del]', modal.box).addEventListener('click', function () { modal.close(); deleteFile(f); });
+    }
+
+    function renameFile(f) {
+      var modal = openModal(
+        '<div class="saw-modal__head"><h2>Renombrar archivo</h2><button class="saw-icon-btn" type="button" data-close aria-label="Cerrar">✕</button></div>' +
         '<div class="saw-modal__body"><form class="saw-form" data-edit-form novalidate>' +
-          '<div class="saw-field" data-field="file_name"><label for="e-name">Nombre del archivo</label><input class="saw-input" id="e-name" name="file_name" maxlength="200" value="' + esc(f.file_name) + '"><span class="saw-field__help">La extensión se conserva.' + (where ? ' El cambio se aplica también en ' + esc(where) + '.' : '') + '</span><span class="saw-field__error" data-error></span></div>' +
-          '<div class="saw-field" data-field="title"><label for="e-title">Título</label><input class="saw-input" id="e-title" name="title" maxlength="255" value="' + esc(f.title || '') + '"><span class="saw-field__error" data-error></span></div>' +
-          '<div class="saw-field saw-field--half" data-field="category"><label for="e-cat">Categoría (carpeta)</label><input class="saw-input" id="e-cat" name="category" maxlength="120" list="r-cats" value="' + esc(f.category || '') + '"><span class="saw-field__help">Al cambiarla, el archivo se mueve de carpeta.</span><span class="saw-field__error" data-error></span></div>' +
-          '<div class="saw-field saw-field--half" data-field="lang"><label for="e-lang">Idioma</label><select class="saw-select" id="e-lang" name="lang"><option value="">—</option>' +
-            Object.keys(REPO_LANGS).map(function (k) { return '<option value="' + k + '"' + (f.lang === k ? ' selected' : '') + '>' + REPO_LANGS[k] + '</option>'; }).join('') + '</select></div>' +
-          '<div class="saw-field" data-field="tags"><label for="e-tags">Etiquetas</label><input class="saw-input" id="e-tags" name="tags" maxlength="500" value="' + esc(f.tags || '') + '"><span class="saw-field__error" data-error></span></div>' +
-          '<div class="saw-field" data-field="description"><label for="e-desc">Descripción</label><textarea class="saw-textarea" id="e-desc" name="description" maxlength="5000">' + esc(f.description || '') + '</textarea><span class="saw-field__error" data-error></span></div>' +
-        '</form>' +
-        '<dl class="saw-repo-meta">' + (where ? '<dt class="saw-muted">Almacenamiento</dt><dd>' + esc(where) + (f.folder ? ' · /' + esc(f.folder) : '') + '</dd>' : '') +
-          '<dt class="saw-muted">Tipo / tamaño</dt><dd>' + esc(f.mime_type) + ' · ' + formatSize(Number(f.size_bytes)) + '</dd>' +
-          '<dt class="saw-muted">Subido</dt><dd>' + esc(formatDate(f.created_at)) + ' · ' + esc(f.uploaded_by_name || '—') + '</dd>' +
-          '<dt class="saw-muted">Última edición</dt><dd>' + esc(formatDate(f.updated_at)) + ' · ' + esc(f.updated_by_name || '—') + '</dd>' +
-          (f.web_url ? '<dt class="saw-muted">OneDrive</dt><dd><a href="' + esc(f.web_url) + '" target="_blank" rel="noopener">Abrir en OneDrive ↗</a></dd>' : '') +
-        '</dl></div>' +
-        '<div class="saw-modal__foot"><a class="saw-btn saw-btn--ghost" href="' + esc(repoFileUrl(f)) + '" target="_blank" rel="noopener">Descargar</a><span class="saw-form-actions__spacer"></span>' +
-          '<button class="saw-btn saw-btn--ghost" type="button" data-close>Cancelar</button><button class="saw-btn saw-btn--gold" type="button" data-save>Guardar</button></div>');
+          '<div class="saw-field" data-field="file_name"><label for="e-name">Nombre del archivo</label><input class="saw-input" id="e-name" name="file_name" maxlength="200" value="' + esc(f.file_name) + '"><span class="saw-field__help">La extensión se conserva.</span><span class="saw-field__error" data-error></span></div>' +
+        '</form></div>' +
+        '<div class="saw-modal__foot"><span class="saw-form-actions__spacer"></span><button class="saw-btn saw-btn--ghost" type="button" data-close>Cancelar</button><button class="saw-btn saw-btn--gold" type="button" data-save>Guardar</button></div>');
       var form = $('[data-edit-form]', modal.box);
-      $('[data-save]', modal.box).addEventListener('click', function () {
-        var body = {};
-        ['file_name', 'title', 'category', 'lang', 'tags', 'description'].forEach(function (n) { body[n] = form.elements[n].value; });
-        $$('.saw-field', form).forEach(function (fl) { fl.classList.remove('is-invalid'); var e = $('[data-error]', fl); if (e) e.textContent = ''; });
-        var btn = this;
+      var input = form.elements.file_name;
+      input.focus(); input.setSelectionRange(0, Math.max(f.file_name.lastIndexOf('.'), 0) || f.file_name.length);
+      function save() {
+        var btn = $('[data-save]', modal.box);
+        var fl = $('[data-field="file_name"]', form);
+        fl.classList.remove('is-invalid'); $('[data-error]', fl).textContent = '';
         btn.disabled = true; btn.textContent = 'Guardando…';
-        api('PUT', '/admin/repository/' + f.id, body).then(function () {
-          toast('Metadatos actualizados.', 'ok');
-          modal.close(); loadCats(); load();
+        api('PUT', '/admin/repository/' + f.id, { file_name: input.value }).then(function () {
+          toast('Archivo renombrado.', 'ok'); modal.close(); load();
         }).catch(function (err) {
-          (err.errors || []).forEach(function (e) { var fl = $('[data-field="' + e.field + '"]', form); if (fl) { fl.classList.add('is-invalid'); $('[data-error]', fl).textContent = e.message; } });
+          (err.errors || []).forEach(function (e) { if (e.field === 'file_name') { fl.classList.add('is-invalid'); $('[data-error]', fl).textContent = e.message; } });
           errorToast(err);
         }).finally(function () { btn.disabled = false; btn.textContent = 'Guardar'; });
-      });
+      }
+      $('[data-save]', modal.box).addEventListener('click', save);
+      form.addEventListener('submit', function (e) { e.preventDefault(); save(); });
     }
 
     function deleteFile(f) {
-      var where = f.storage === 'onedrive' ? 'Se enviará a la papelera de reciclaje de OneDrive.' : 'Se eliminará del servidor.';
-      confirmDialog('Eliminar archivo', '¿Eliminar <strong>' + esc(f.file_name) + '</strong>? ' + where, 'Eliminar', true).then(function (ok) {
+      confirmDialog('Eliminar archivo', '¿Eliminar <strong>' + esc(f.file_name) + '</strong>? Esta acción no se puede deshacer desde aquí.', 'Eliminar', true).then(function (ok) {
         if (!ok) return;
-        api('DELETE', '/admin/repository/' + f.id).then(function () { toast('Archivo eliminado.', 'ok'); loadStatus(); loadCats(); load(); }).catch(errorToast);
+        api('DELETE', '/admin/repository/' + f.id).then(function () { toast('Archivo eliminado.', 'ok'); load(); if (!mine) statusCard(root, load); }).catch(errorToast);
       });
     }
 
-    loadStatus();
-    loadCats();
     load();
+  }
+
+  /* ----------------------------------------------------------------------
+     My account (every role): name, email and password
+     ---------------------------------------------------------------------- */
+  function accountView(section) {
+    setTitle('Mi cuenta');
+    section = section === 'password' ? 'password' : 'account';
+    var initials = (state.me.name || '?').split(/\s+/).map(function (w) { return w.charAt(0); }).slice(0, 2).join('').toUpperCase();
+    view().innerHTML = userTabs('account') +
+      '<section class="saw-card saw-account">' +
+        '<aside class="saw-account__side">' +
+          '<div class="saw-account__avatar" aria-hidden="true">' + esc(initials) + '</div>' +
+          '<strong class="saw-account__name" data-me-name data-no-i18n>' + esc(state.me.name) + '</strong>' +
+          '<span class="saw-muted">' + esc(label(state.me.role)) + '</span>' +
+          '<nav class="saw-account__menu">' +
+            '<a href="#/account" class="' + (section === 'account' ? 'is-active' : '') + '">Cuenta<span aria-hidden="true">›</span></a>' +
+            '<a href="#/account/password" class="' + (section === 'password' ? 'is-active' : '') + '">Cambiar contraseña<span aria-hidden="true">›</span></a>' +
+          '</nav>' +
+        '</aside>' +
+        '<div class="saw-account__main" data-main><div class="saw-loading">Cargando…</div></div>' +
+      '</section>';
+    var main = $('[data-main]', view());
+    var field = function (name, labelText, type, value, extra) {
+      return '<div class="saw-field" data-field="' + name + '"><label for="a-' + name + '">' + labelText + '</label>' +
+        '<input class="saw-input" id="a-' + name + '" name="' + name + '" type="' + type + '" value="' + esc(value || '') + '"' + (extra || '') + '>' +
+        '<span class="saw-field__error" data-error></span></div>';
+    };
+    function showErrors(form, err) {
+      (err.errors || []).forEach(function (e) { var fl = $('[data-field="' + e.field + '"]', form); if (fl) { fl.classList.add('is-invalid'); $('[data-error]', fl).textContent = e.message; } });
+      errorToast(err);
+    }
+    function clearErrors(form) { $$('.saw-field', form).forEach(function (fl) { fl.classList.remove('is-invalid'); var e = $('[data-error]', fl); if (e) e.textContent = ''; }); }
+
+    if (section === 'account') {
+      api('GET', '/admin/account').then(function (res) {
+        var u = res.data;
+        main.innerHTML = '<h2>Cuenta</h2><form class="saw-form" data-form novalidate>' +
+          field('name', 'Nombre', 'text', u.name, ' maxlength="120" required autocomplete="name"') +
+          field('email', 'Correo electrónico', 'email', u.email, ' maxlength="160" required autocomplete="email"') +
+          '<p class="saw-muted">Último acceso: ' + esc(u.last_login_at ? formatDate(u.last_login_at) : '—') + '</p>' +
+          '<div class="saw-form-actions"><button class="saw-btn saw-btn--gold" type="submit">Actualizar cuenta</button></div></form>';
+        var form = $('[data-form]', main);
+        form.addEventListener('submit', function (e) {
+          e.preventDefault(); clearErrors(form);
+          var btn = $('[type="submit"]', form); btn.disabled = true;
+          api('PUT', '/admin/account', { name: form.elements.name.value, email: form.elements.email.value }).then(function (r) {
+            state.me.name = r.data.name; state.me.email = r.data.email;
+            $('#saw-user').textContent = state.me.name + ' · ' + label(state.me.role);
+            $('[data-me-name]', view()).textContent = state.me.name;
+            toast('Cuenta actualizada.', 'ok');
+          }).catch(function (err) { showErrors(form, err); }).finally(function () { btn.disabled = false; });
+        });
+      }).catch(errorToast);
+    } else {
+      main.innerHTML = '<h2>Cambiar contraseña</h2><form class="saw-form" data-form novalidate>' +
+        field('current', 'Contraseña actual', 'password', '', ' autocomplete="current-password" required') +
+        field('password', 'Nueva contraseña', 'password', '', ' autocomplete="new-password" minlength="10" required') +
+        field('confirm', 'Confirmar nueva contraseña', 'password', '', ' autocomplete="new-password" required') +
+        '<p class="saw-muted">Mínimo 10 caracteres.</p>' +
+        '<div class="saw-form-actions"><button class="saw-btn saw-btn--gold" type="submit">Actualizar contraseña</button></div></form>';
+      var form = $('[data-form]', main);
+      form.addEventListener('submit', function (e) {
+        e.preventDefault(); clearErrors(form);
+        if (form.elements.password.value !== form.elements.confirm.value) {
+          return showErrors(form, { message: 'Las contraseñas no coinciden.', errors: [{ field: 'confirm', message: 'Las contraseñas no coinciden.' }] });
+        }
+        var btn = $('[type="submit"]', form); btn.disabled = true;
+        api('PUT', '/admin/account/password', { current: form.elements.current.value, password: form.elements.password.value }).then(function () {
+          form.reset(); toast('Contraseña actualizada.', 'ok');
+        }).catch(function (err) { showErrors(form, err); }).finally(function () { btn.disabled = false; });
+      });
+    }
   }
 
   /* ======================================================================
@@ -1097,6 +1559,9 @@
     state.schema.forEach(function (r) { state.byKey[r.key] = r; });
     $('#saw-user').textContent = state.me.name + ' · ' + label(state.me.role);
     $('#saw-site').href = state.siteUrl + '/';
+    // Sidebar label: the role, not always "Administrador"
+    var brandRole = $('.saw-side__brand span');
+    if (brandRole) brandRole.textContent = state.features.content ? 'Administrador' : 'Mi espacio';
     buildNav();
     route();
   }).catch(function (err) {

@@ -13,6 +13,7 @@ const crud = require('../admin/crud');
 const media = require('../admin/media');
 const texts = require('../admin/texts');
 const sessions = require('../services/session.service');
+const bcrypt = require('bcryptjs');
 const ROLES = require('../config/roles');
 const repository = require('./repository.routes');
 const { requireAuth, requireRole, requireCsrfHeader } = require('../middleware/security');
@@ -40,16 +41,49 @@ router.get('/me', (req, res) => {
   res.json({ data: { id: req.user.id, name: req.user.name, email: req.user.email, role: req.user.role }, siteUrl: env.siteUrl });
 });
 
+/* ---------- My account (every SAW role): name, email, password ---------- */
+router.get('/account', asyncHandler(async (req, res) => {
+  const u = await db.queryOne('SELECT id, name, email, role, company, last_login_at FROM users WHERE id = ?', [req.user.id]);
+  res.json({ data: u });
+}));
+router.put('/account', asyncHandler(async (req, res) => {
+  const b = req.body || {};
+  const name = typeof b.name === 'string' ? b.name.trim() : '';
+  const email = typeof b.email === 'string' ? b.email.trim().toLowerCase() : '';
+  const errors = [];
+  if (!name || name.length > 120) errors.push({ field: 'name', message: name ? 'Máximo 120 caracteres.' : 'Campo obligatorio.' });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 160) errors.push({ field: 'email', message: 'Correo no válido.' });
+  if (!errors.length) {
+    const taken = await db.queryOne('SELECT id FROM users WHERE email = ? AND id <> ?', [email, req.user.id]);
+    if (taken) errors.push({ field: 'email', message: 'Este correo ya está en uso.' });
+  }
+  if (errors.length) throw new HttpError(422, 'Revise los campos marcados.', errors);
+  await db.query('UPDATE users SET name = ?, email = ? WHERE id = ?', [name, email, req.user.id]);
+  res.json({ data: { id: req.user.id, name, email, role: req.user.role } });
+}));
+router.put('/account/password', asyncHandler(async (req, res) => {
+  const b = req.body || {};
+  const current = typeof b.current === 'string' ? b.current : '';
+  const next = typeof b.password === 'string' ? b.password : '';
+  const errors = [];
+  const u = await db.queryOne('SELECT password_hash FROM users WHERE id = ?', [req.user.id]);
+  if (!current || !(await bcrypt.compare(current, u.password_hash))) errors.push({ field: 'current', message: 'La contraseña actual no es correcta.' });
+  if (next.length < 10 || next.length > 200) errors.push({ field: 'password', message: 'Use entre 10 y 200 caracteres.' });
+  if (errors.length) throw new HttpError(422, 'Revise los campos marcados.', errors);
+  await db.query('UPDATE users SET password_hash = ? WHERE id = ?', [await bcrypt.hash(next, 12), req.user.id]);
+  res.json({ ok: true, message: 'Contraseña actualizada.' });
+}));
+
 /** Resource definitions for SAW (only what the role can access) */
 router.get('/schema', (req, res) => {
   const data = Object.entries(resources)
     .filter(([, r]) => r.roles.includes(req.user.role))
     .map(([key, r]) => ({
       key, label: r.label, singular: r.singular, group: r.group, icon: r.icon,
-      readOnly: !!r.readOnly, noCreate: !!r.noCreate, exportCsv: !!r.exportCsv,
+      readOnly: !!r.readOnly, noCreate: !!r.noCreate, exportCsv: !!r.exportCsv, intro: r.intro || null,
       filters: r.filters || [], searchable: !!(r.search && r.search.length),
-      fields: r.fields.map(({ name, label, type, required, list, max, min, values, ref, from, createOnly, half }) =>
-        ({ name, label, type, required, list, max, min, values, ref, from, createOnly, half })),
+      fields: r.fields.map(({ name, label, type, required, list, max, min, values, ref, from, createOnly, half, help }) =>
+        ({ name, label, type, required, list, max, min, values, ref, from, createOnly, half, help })),
     }));
   res.json({
     data,
@@ -88,7 +122,9 @@ router.get('/dashboard', asyncHandler(async (req, res) => {
   const recentSubscribers = await db.query(
     "SELECT id, created_at, email, lang FROM newsletter_subscribers WHERE status = 'subscribed' ORDER BY created_at DESC LIMIT 6"
   );
-  res.json({ data: { contactsNew, contactsTotal, subscribers, postsPublished, postsDraft, mediaCount, team, recentContacts, recentSubscribers } });
+  // Admins: users registered by editors that wait for approval
+  const pendingUsers = req.user.role === 'admin' ? (await db.queryOne("SELECT COUNT(*) AS n FROM users WHERE status = 'pending'")).n : 0;
+  res.json({ data: { contactsNew, contactsTotal, subscribers, postsPublished, postsDraft, mediaCount, team, recentContacts, recentSubscribers, pendingUsers } });
 }));
 
 /* ---------- Website texts (i18n JSON) ---------- */
@@ -134,7 +170,7 @@ router.get('/r/:resource/export.csv', asyncHandler(async (req, res) => {
 router.get('/r/:resource/:id', asyncHandler(async (req, res) => res.json({ data: await crud.get(resourceFor(req), idParam(req)) })));
 
 router.post('/r/:resource', asyncHandler(async (req, res) => {
-  res.status(201).json({ data: await crud.create(resourceFor(req), req.body || {}) });
+  res.status(201).json({ data: await crud.create(resourceFor(req), req.body || {}, { user: req.user }) });
 }));
 
 router.put('/r/:resource/:id', asyncHandler(async (req, res) => {

@@ -138,8 +138,24 @@ async function getOne(id, user) {
 }
 
 /* ---------- Operations ---------- */
+/* ---------- One folder per user (client review, Nov 2026) ----------
+   Each user's files live in a folder named after them; users only see and add to their own.
+   admin / editor see every folder and can upload into any of them. */
+const userFolder = (u) => cleanName(`${u.name} (${u.email})`, 120);
+
+async function ownerFor(body, user) {
+  if (!seesAll(user)) return user;
+  const id = Number(body.owner);
+  if (!Number.isInteger(id) || id < 1) return null; // admin upload without a folder: general repository
+  const owner = await db.queryOne('SELECT id, name, email FROM users WHERE id = ?', [id]);
+  if (!owner) throw new HttpError(404, 'Usuario no encontrado.');
+  return owner;
+}
+
 async function create(files, body, user) {
-  const meta = metadata(body);
+  const owner = await ownerFor(body, user);
+  // Users only send the files: the folder comes from their account, no title / tags / language
+  const meta = owner ? { category: userFolder(owner) } : metadata(body);
   const folder = folderFromCategory(meta.category);
   const driver = storage.active();
   const saved = [];
@@ -156,7 +172,7 @@ async function create(files, body, user) {
         `INSERT INTO repo_files (storage, item_id, folder, file_name, mime_type, size_bytes, title, description, tags, category, lang, web_url, uploaded_by, updated_by)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [driver.name, result.itemId, folder, result.fileName, mime, f.size, title, meta.description || null, meta.tags || null,
-          meta.category || null, meta.lang || null, result.webUrl, user.id, user.id]
+          meta.category || null, meta.lang || null, result.webUrl, owner ? owner.id : user.id, user.id]
       );
       saved.push(await getOne(ins.insertId, user));
     } catch (err) {
@@ -174,6 +190,8 @@ async function list(query, user) {
   const scope = ownScope(user, 'f');
   const where = scope.sql ? [scope.sql] : [];
   const params = [...scope.params];
+  const ownerId = Number(query.owner);
+  if (seesAll(user) && Number.isInteger(ownerId) && ownerId > 0) { where.push('f.uploaded_by = ?'); params.push(ownerId); }
   const q = typeof query.q === 'string' ? query.q.trim().slice(0, 100) : '';
   if (q) {
     where.push('(f.file_name LIKE ? OR f.title LIKE ? OR f.description LIKE ? OR f.tags LIKE ?)');
@@ -194,7 +212,7 @@ async function list(query, user) {
 
 async function update(id, body, user) {
   const row = await findOwned(id, user, 'id, storage, item_id, file_name, category');
-  const meta = metadata(body, { partial: true });
+  const meta = metadata(seesAll(user) ? body : { file_name: body.file_name }, { partial: true });
   const driver = storage.forStorage(row.storage);
   const changes = { ...meta };
 
@@ -299,4 +317,16 @@ async function status(user) {
   };
 }
 
-module.exports = { receive, create, list, getOne, update, remove, download, categories, sync, status };
+/** Admin / editor: one folder per user, with file count and size */
+async function folders() {
+  const rows = await db.query(
+    `SELECT u.id, u.name, u.email, u.role, u.status, COUNT(f.id) AS files, COALESCE(SUM(f.size_bytes), 0) AS bytes, MAX(f.created_at) AS last_upload
+       FROM users u LEFT JOIN repo_files f ON f.uploaded_by = u.id
+      WHERE u.role IN ('uploader', 'client') OR f.id IS NOT NULL
+      GROUP BY u.id, u.name, u.email, u.role, u.status
+      ORDER BY u.name`
+  );
+  return rows.map((r) => ({ ...r, files: Number(r.files), bytes: Number(r.bytes), folder: userFolder(r) }));
+}
+
+module.exports = { receive, create, list, getOne, update, remove, download, categories, sync, status, folders };

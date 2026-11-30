@@ -1091,3 +1091,240 @@ body[data-page="contact"] .page-hero .hero__media img { object-position: 50% 50%
 .flip__back--photo:has(.flip__back-bg--coral) { background-image: url("../img/office-coral-back.jpg"); background-position: center 30%; }
 .flip__back--photo:has(.flip__back-bg--cdmx) { background-image: url("../img/office-cdmx-back.jpg"); background-position: center top; }
 .flip__back-bg { display: none; }
+
+/* 10th anniversary heading (client, Nov 26 2026): no ribbons, one line, all in navy blue */
+.anniversary { display: block; text-align: center; }
+.anniversary__text, main .section .anniversary__text { white-space: nowrap; color: var(--navy-700); }
+.anniversary__text strong { display: inline; }
+.anniversary__gold { color: inherit; }
+@media (max-width: 640px) { .anniversary__text, main .section .anniversary__text { font-size: clamp(.95rem, 4.9vw, 1.6rem); } }
+
+/* Our Offices (client, Nov 26 2026): text on the back of both cards in white instead of gold */
+.flip__back h3 { color: var(--white); }
+.flip__back a:hover, .flip__back a:focus-visible { color: var(--white); text-decoration: underline; text-underline-offset: 3px; }
+
+/* The Story Behind Actuarial Factor (client, Nov 26 2026): no vertical line, gold texts in white */
+.story__quote { border-left: 0; padding-left: 0; }
+.story__author { padding-left: 0; }
+.story .title-lg span, .story__author span { color: var(--white); }
+
+/* ==========================================================================
+   Three Uniques (client, Nov 26 2026): three pillars on a minimalist triangle.
+   The chart is decorative (aria-hidden); the uniques stay an ordered list.
+   ========================================================================== */
+.uniques-tri { margin: clamp(56px, 6vw, 96px) auto clamp(88px, 8vw, 128px); }
+.uniques-tri__plot { position: relative; width: min(100%, 560px); aspect-ratio: 600 / 520; margin-inline: auto; container-type: inline-size; }
+.uniques-tri__chart { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.uniques-tri__edge { fill: none; stroke: var(--gold-500); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1.6s cubic-bezier(.65, 0, .35, 1) .15s; }
+.uniques-tri__spokes { fill: none; stroke: var(--navy-300, #8a94b0); stroke-width: 1; stroke-dasharray: 3 6; vector-effect: non-scaling-stroke; opacity: 0; transition: opacity .8s ease 1.2s; }
+.uniques-tri__core { fill: var(--gold-500); opacity: 0; transition: opacity .6s ease 1.4s; }
+.uniques-tri.is-visible .uniques-tri__edge { stroke-dashoffset: 0; }
+.uniques-tri.is-visible .uniques-tri__spokes { opacity: .45; }
+.uniques-tri.is-visible .uniques-tri__core { opacity: 1; }
+.uniques-tri__list { list-style: none; margin: 0; padding: 0; }
+.uniques-tri__item { position: absolute; transform: translate(-50%, -50%); }
+.uniques-tri__item--top { left: 50%; top: 11.54%; }
+.uniques-tri__item--left { left: 10%; top: 90.38%; }
+.uniques-tri__item--right { left: 90%; top: 90.38%; }
+.uniques-tri__node { display: grid; place-items: center; width: clamp(56px, 13cqw, 76px); aspect-ratio: 1; border-radius: 50%; background: var(--white); color: var(--navy-700); border: 2px solid var(--gold-500); box-shadow: 0 8px 24px rgba(22, 30, 52, .10); opacity: 0; transform: scale(.6); transition: opacity .5s ease, transform .5s cubic-bezier(.34, 1.56, .64, 1); }
+.uniques-tri__node svg { width: 44%; height: 44%; }
+.uniques-tri.is-visible .uniques-tri__node { opacity: 1; transform: none; }
+.uniques-tri.is-visible .uniques-tri__item--left .uniques-tri__node { transition-delay: .55s; }
+.uniques-tri.is-visible .uniques-tri__item--right .uniques-tri__node { transition-delay: 1s; }
+.uniques-tri__item h3 { position: absolute; margin: 0; color: var(--navy-700); font-size: clamp(1rem, 1.25vw, 1.35rem); font-weight: 700; line-height: 1.25; }
+.uniques-tri__item--top h3 { bottom: calc(100% + 14px); left: 50%; transform: translateX(-50%); white-space: nowrap; text-align: center; }
+.uniques-tri__item--left h3, .uniques-tri__item--right h3 { top: calc(100% + 14px); width: max-content; max-width: 42cqw; }
+.uniques-tri__item--left h3 { left: 0; text-align: left; }
+.uniques-tri__item--right h3 { right: 0; text-align: right; }
+@media (prefers-reduced-motion: reduce) {
+  .uniques-tri__edge, .uniques-tri__spokes, .uniques-tri__core, .uniques-tri__node { transition: none; }
+}
+/* Bottom labels centered under their circle when the chart has room (client, Nov 26 2026);
+   on narrow screens they keep the edge alignment so they never leave the screen */
+@media (min-width: 760px) {
+  .uniques-tri__item--left h3, .uniques-tri__item--right h3 { left: 50%; right: auto; transform: translateX(-50%); text-align: center; max-width: none; white-space: nowrap; }
+}
+
+/* Our Team (client, Nov 26 2026): headshots without frame; job titles in navy blue, not bold (card and bio pop-up) */
+.team-card__photo, .bio-modal__photo { border: 0; }
+.team-card__role { color: var(--navy-700); font-weight: 400; }
+
+/* Contact Us (client, Nov 26 2026): each location shows its own phone under the address */
+.contact-info__item .contact-info__phone { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.contact-info__item .contact-info__phone svg { width: 16px; height: 16px; margin: 0; }
+.contact-info__phone a { color: var(--navy-700); }
+.contact-info__phone a:hover { color: var(--gold-500); }
+/* Phone line at the same size as the address above it (desktop and the mobile type scale) */
+main .section .contact-info__phone { font-size: clamp(1rem, 1.2vw, 1.35rem); }
+@media (max-width: 640px) { main .section .contact-info__phone { font-size: clamp(12px, 2.94vw, 14px); } }
+
+/* ==========================================================================
+   Date field with calendar pop-up (contact form, Nov 26 2026): MM/DD/YYYY
+   ========================================================================== */
+.datefield { position: relative; }
+.datefield input { padding-right: 52px; }
+.datefield__btn { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--navy-700); cursor: pointer; }
+.datefield__btn svg { width: 20px; height: 20px; }
+.datefield__btn:hover, .datefield__btn:focus-visible, .datefield.is-open .datefield__btn { background: var(--gray-100); }
+.datepicker { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; width: 304px; max-width: calc(100vw - 32px); padding: 14px; background: var(--white); border: 1px solid var(--gray-300); border-radius: var(--radius-sm); box-shadow: 0 18px 44px rgba(22, 30, 52, .18); }
+.datepicker[hidden] { display: none; }
+.datepicker__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.datepicker__title { font-weight: 700; color: var(--navy-700); }
+.datepicker__nav { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--navy-700); cursor: pointer; }
+.datepicker__nav svg { width: 18px; height: 18px; }
+.datepicker__nav--next svg { transform: scaleX(-1); }
+.datepicker__nav:hover:not(:disabled), .datepicker__nav:focus-visible { background: var(--gray-100); }
+.datepicker__nav:disabled { opacity: .3; cursor: default; }
+.datepicker__grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.datepicker__grid th { padding: 4px 0 6px; font-size: .75rem; font-weight: 600; color: var(--gray-600); text-align: center; text-transform: capitalize; }
+.datepicker__grid td { padding: 2px; text-align: center; }
+.datepicker__day { width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--navy-700); font: inherit; font-size: .9rem; cursor: pointer; }
+.datepicker__day:hover:not(:disabled) { background: var(--gray-100); }
+.datepicker__day:focus-visible { outline: 2px solid var(--navy-500); outline-offset: 1px; }
+.datepicker__day.is-today { box-shadow: inset 0 0 0 1.5px var(--gold-500); font-weight: 700; }
+.datepicker__day[aria-pressed="true"] { background: var(--navy-700); color: var(--white); box-shadow: none; }
+.datepicker__day:disabled { color: var(--gray-300); cursor: default; }
+.datepicker__foot { display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--gray-100); }
+.datepicker__foot button { border: 0; background: none; padding: 6px 8px; border-radius: 6px; color: var(--navy-700); font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; }
+.datepicker__foot button:hover, .datepicker__foot button:focus-visible { background: var(--gray-100); }
+@media (max-width: 899px) { .form__row--2 .field:last-child .datepicker { left: auto; right: 0; } }
+
+/* Footer (client, Nov 26 2026): tagline under the logo; legal links (row 1) and copyright (row 2) on the right */
+.footer__brand .footer__tagline { margin: 0; }
+.footer__info .footer__copy { margin: 0; }
+@media (min-width: 900px) {
+  .footer__brand { flex: 1 1 auto; }
+  .footer__end { flex: none; }
+  .footer__legal { flex-wrap: nowrap; white-space: nowrap; }
+  .footer__info .footer__copy { white-space: nowrap; }
+}
+
+/* Side menu (client, Nov 26 2026): closed submenus take no space (their padding used to leave a 12px gap
+   with a sliver of the first link's border under Our firm, Practice areas, Insights and Contact us) */
+.sidenav__sub > ul { min-height: 0; padding-bottom: 0; transition: padding-bottom .35s var(--ease); }
+.sidenav__sub.is-open > ul { padding-bottom: 12px; }
+
+/* Join our team (client, Nov 26 2026): image card over a navy / cream band */
+.join { background: var(--gold-100); padding-bottom: var(--section-y); }
+.join__stage {
+  padding-top: var(--section-y);
+  background:
+    linear-gradient(180deg, transparent 0 60%, var(--gold-100) 60%),
+    linear-gradient(rgba(255, 255, 255, .045) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, rgba(255, 255, 255, .045) 1px, transparent 1px) 0 0 / 32px 32px,
+    var(--navy-700);
+}
+.join-banner {
+  position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center;
+  min-height: clamp(380px, 34vw, 500px); border-radius: 24px; background: var(--navy-900);
+  box-shadow: 0 24px 60px rgba(22, 30, 52, .28);
+}
+.join-banner__img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
+.join-banner::after {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(90deg, rgba(22, 30, 52, .94) 0%, rgba(22, 30, 52, .78) 42%, rgba(22, 30, 52, .25) 100%);
+}
+.join-banner__content { max-width: 640px; padding: clamp(32px, 5vw, 64px); color: var(--white); }
+.join-banner__eyebrow { margin: 0 0 12px; font-size: .82rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--gold-400); }
+.join-banner__title { margin: 0 0 18px; color: var(--white); font-size: clamp(2.1rem, 4.6vw, 3.6rem); font-weight: 800; line-height: 1.05; text-transform: uppercase; }
+.join-banner__title span { color: var(--gold-500); }
+.join-banner__text { margin: 0 0 28px; font-size: clamp(1rem, 1.25vw, 1.15rem); line-height: 1.55; color: rgba(255, 255, 255, .88); }
+#open-positions { scroll-margin-top: 120px; }
+.join #careers-list { margin-top: clamp(32px, 4vw, 48px); }
+@media (max-width: 759px) {
+  .join-banner { align-items: flex-end; min-height: 520px; }
+  .join-banner::after { background: linear-gradient(180deg, rgba(22, 30, 52, .2) 0%, rgba(22, 30, 52, .82) 45%, rgba(22, 30, 52, .96) 100%); }
+}
+.join #careers-list > .lead { grid-column: 1 / -1; margin: 0; }
+
+/* Join our team, round 2 (client, Nov 26 2026): plain navy band, white title, CV email instead of the button */
+.join__stage { background: linear-gradient(180deg, var(--navy-700) 0 60%, var(--gold-100) 60%); }
+.join-banner__title span { color: inherit; }
+.join-banner__cv { display: flex; align-items: center; gap: 12px; margin: 0; font-size: clamp(1rem, 1.25vw, 1.15rem); font-weight: 600; color: var(--white); }
+.join-banner__cv svg { flex: none; width: 40px; height: 40px; padding: 9px; border-radius: 50%; background: var(--gold-500); color: var(--navy-900); }
+.join-banner__cv a { color: var(--gold-400); text-decoration: underline; text-underline-offset: 4px; word-break: break-word; }
+.join-banner__cv a:hover { color: var(--white); }
+.join #careers-list:empty { display: none; }
+.join:has(#careers-list:empty) { padding-bottom: clamp(48px, 6vw, 80px); }
+
+/* Practice Areas › category index (client, Nov 26 2026): sticky menu + one framed panel per category */
+.svc-index { display: grid; grid-template-columns: minmax(200px, 260px) 1fr; gap: clamp(32px, 4vw, 72px); align-items: start; margin-top: clamp(24px, 2.6vw, 40px); }
+.svc-index__nav { position: sticky; top: calc(var(--header-h-compact) + 32px); }
+.svc-index__nav ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.svc-index__nav a {
+  position: relative; display: block; padding: 12px 0 12px 24px; font-size: clamp(1rem, 1.05vw, 1.1rem); line-height: 1.35;
+  color: var(--gray-600); text-decoration: none; transition: color .2s ease;
+}
+.svc-index__nav a::before {
+  content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 4px; border-radius: 2px;
+  background: var(--gold-500); transform: scaleY(0); transition: transform .25s ease;
+}
+.svc-index__nav a:hover { color: var(--navy-700); }
+.svc-index__nav a.is-active { color: var(--navy-700); font-weight: 700; }
+.svc-index__nav a.is-active::before { transform: scaleY(1); }
+.svc-index__groups { display: grid; gap: clamp(24px, 3vw, 40px); }
+.svc-group { scroll-margin-top: calc(var(--header-h-compact) + 24px); padding: 14px; background: var(--white); box-shadow: 0 12px 40px rgba(22, 30, 52, .06); }
+.svc-group__frame { padding: clamp(24px, 3vw, 40px); border: 1px solid #d9dce4; }
+.svc-group__head { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; }
+.svc-group__head .card__icon { margin: 0; flex: none; }
+.svc-group__head h3 { margin: 0; font-size: clamp(1.3rem, 1.6vw, 1.75rem); }
+.svc-group__list { columns: 2; column-gap: clamp(32px, 4vw, 64px); margin: 0 0 8px; padding: 0; list-style: none; }
+main .section .svc-group__list li {
+  position: relative; break-inside: avoid; margin-bottom: 14px; padding-left: 24px;
+  font-size: clamp(.98rem, 1.05vw, 1.1rem); line-height: 1.55; color: var(--navy-700);
+}
+.svc-group__list li::before { content: ""; position: absolute; left: 0; top: .6em; width: 8px; height: 8px; background: var(--gold-500); }
+.svc-group .link-arrow { display: inline-flex; margin-top: 12px; }
+@media (max-width: 899px) {
+  .svc-index { grid-template-columns: 1fr; gap: 20px; }
+  .svc-index__nav {
+    top: var(--header-h-compact); z-index: 5; margin-inline: calc(var(--gutter) * -1); padding: 10px var(--gutter);
+    overflow-x: auto; scrollbar-width: none; background: var(--gray-50); border-bottom: 1px solid #e3e5ea;
+  }
+  .svc-index__nav::-webkit-scrollbar { display: none; }
+  .svc-index__nav ul { display: flex; gap: 8px; width: max-content; }
+  .svc-index__nav a { padding: 8px 14px; border: 1px solid #d9dce4; border-radius: 999px; background: var(--white); font-size: .92rem; white-space: nowrap; }
+  .svc-index__nav a::before { display: none; }
+  .svc-index__nav a.is-active { background: var(--navy-700); border-color: var(--navy-700); color: var(--white); }
+  .svc-group { scroll-margin-top: calc(var(--header-h-compact) + 72px); padding: 8px; }
+  .svc-group__list { columns: 1; }
+}
+
+/* Practice Areas › summary panels (client, Nov 26 2026): description + key services + button; full list on each page */
+.svc-group__desc { margin: 0 0 20px; max-width: 70ch; font-size: clamp(1rem, 1.1vw, 1.15rem); line-height: 1.6; color: var(--gray-600); }
+.svc-group__keys { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 28px; padding: 0; list-style: none; }
+main .section .svc-group__keys li {
+  display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px; border-radius: 999px;
+  background: var(--gold-100); color: var(--navy-700); font-size: .95rem; font-weight: 600; line-height: 1.3;
+}
+.svc-group__keys li::before { content: ""; width: 7px; height: 7px; background: var(--gold-500); flex: none; }
+.svc-group__btn { align-self: flex-start; }
+
+/* Privacy Policy (Nov 26 2026) */
+.legal h2 { font-size: clamp(1.35rem, 1.8vw, 1.75rem); margin-top: 1.8em; }
+.legal h3 { font-size: clamp(1.05rem, 1.25vw, 1.2rem); margin: 1.4em 0 .4em; color: var(--navy-700); }
+.legal-updated { margin: 0; font-size: .95rem; color: var(--gray-600); }
+.legal-list { margin: 0 0 1.2em; padding-left: 1.3em; list-style: disc; }
+.legal-list li { margin-bottom: .5em; }
+.legal-list li::marker { color: var(--gold-500); }
+.legal a { color: var(--navy-700); text-decoration: underline; text-decoration-color: var(--gold-500); text-underline-offset: 3px; }
+
+/* Our Firm › Overview: team photo carousel (client, Nov 26 2026) */
+.team-slides { isolation: isolate; background: var(--navy-900); }
+.team-slides__slide { position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s ease; }
+.team-slides__slide.is-active { opacity: 1; }
+.team-slides__slide img { transform: scale(1.04); transition: transform 6s ease-out; }
+.team-slides__slide.is-active img { transform: scale(1); }
+.team-slides__dots { position: absolute; left: 50%; bottom: 16px; z-index: 2; display: flex; gap: 8px; transform: translateX(-50%); padding: 6px 10px; border-radius: 999px; background: rgba(22, 30, 52, .45); backdrop-filter: blur(4px); }
+.team-slides__dots button { width: 9px; height: 9px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .55); cursor: pointer; transition: width .3s ease, background .3s ease; }
+.team-slides__dots button[aria-current="true"] { width: 26px; border-radius: 5px; background: var(--gold-500); }
+.team-slides__dots button:focus-visible { outline: 2px solid var(--white); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .team-slides__slide, .team-slides__slide img { transition: none; transform: none; } }
+
+/* Overview carousel: drag / swipe (Nov 26 2026) */
+.team-slides { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.team-slides img { -webkit-user-drag: none; pointer-events: none; }
+.team-slides.is-dragging { cursor: grabbing; }
+.team-slides.is-dragging .team-slides__slide { transition: none; }
+.team-slides.is-settling .team-slides__slide { transition: transform .38s cubic-bezier(.2, .7, .2, 1); }
+.team-slides.no-fade .team-slides__slide { transition: none; }

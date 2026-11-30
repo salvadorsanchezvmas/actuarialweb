@@ -4,17 +4,19 @@ const db = require('../config/db');
 const mail = require('../services/mail.service');
 const { validate } = require('../middleware/validate');
 const { formLimiter } = require('../middleware/security');
-const { asyncHandler } = require('../utils/http');
+const { asyncHandler, HttpError } = require('../utils/http');
 const { SUPPORTED } = require('../utils/i18n');
 
-const SERVICES = ['pricing', 'reserving', 'captive', 'mergers', 'other'];
+const SERVICES = ['pricing', 'reserving', 'captive', 'mergers', 'litigation', 'other'];
 
 /** POST /contact — "Schedule a consultation" form */
 router.post(
   '/contact',
   formLimiter,
   validate({
-    name: { type: 'string', required: true, max: 120 },
+    first_name: { type: 'string', max: 60 },
+    last_name: { type: 'string', max: 60 },
+    name: { type: 'string', max: 120 }, // older pages still in a browser cache send the full name
     company: { type: 'string', required: true, max: 160 },
     email: { type: 'email', required: true, max: 160 },
     phone: { type: 'phone', max: 20 },
@@ -28,11 +30,17 @@ router.post(
   }),
   asyncHandler(async (req, res) => {
     const c = req.body;
+    // First and last name are required; a full name alone is accepted only from older cached pages
+    if (!c.name || c.first_name || c.last_name) {
+      const errors = ['first_name', 'last_name'].filter((f) => !c[f]).map((field) => ({ field, message: 'This field is required.' }));
+      if (errors.length) throw new HttpError(422, 'Please review the highlighted fields.', errors);
+      c.name = `${c.first_name} ${c.last_name}`;
+    }
     const result = await db.query(
       `INSERT INTO contact_requests
-        (name, company, email, phone, service, preferred_date, subject, message, consent, source, lang, ip_address, user_agent)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [c.name, c.company, c.email, c.phone, c.service, c.preferred_date, c.subject, c.message, c.consent ? 1 : 0,
+        (name, first_name, last_name, company, email, phone, service, preferred_date, subject, message, consent, source, lang, ip_address, user_agent)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [c.name, c.first_name || null, c.last_name || null, c.company, c.email, c.phone, c.service, c.preferred_date, c.subject, c.message, c.consent ? 1 : 0,
         c.source, c.lang || 'en', req.ip, (req.get('user-agent') || '').slice(0, 255)]
     );
     // Fire-and-forget: respond fast, emails are logged in email_log
