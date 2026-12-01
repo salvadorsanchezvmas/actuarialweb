@@ -166,6 +166,7 @@
       if (window.matchMedia('(hover: none)').matches) card.classList.toggle('is-flipped');
     });
     card.addEventListener('keydown', function (e) {
+      if (e.target.closest('a')) return; // Enter opens the link
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.classList.toggle('is-flipped'); }
     });
   });
