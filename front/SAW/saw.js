@@ -56,7 +56,7 @@
     draft: 'Borrador', published: 'Publicada', open: 'Abierta', closed: 'Cerrada', new: 'Nuevo', in_progress: 'En seguimiento',
     subscribed: 'Suscrito', unsubscribed: 'Dado de baja', admin: 'Administrador', editor: 'Editor', client: 'Cliente',
     active: 'Activo', disabled: 'Desactivado', pending: 'Pendiente de aprobación', sent: 'Enviado', failed: 'Fallido', en: 'Inglés', es: 'Español',
-    pricing: 'Tarificación', reserving: 'Reservas', captive: 'Cautivas', mergers: 'Fusiones y adquisiciones', litigation: 'Soporte en litigios', other: 'Otro',
+    meeting: 'Agendar reunión', pricing: 'Tarificación', reserving: 'Reservas', captive: 'Cautivas', mergers: 'Fusiones y adquisiciones', litigation: 'Soporte en litigios', other: 'Otro',
     uploader: 'Carga de archivos', onedrive: 'OneDrive', local: 'Servidor local',
     reserve: 'Reservas (ícono)', shield: 'Escudo (ícono)', merge: 'Fusión (ícono)'
   };

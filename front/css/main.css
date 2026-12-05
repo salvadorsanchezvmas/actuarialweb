@@ -721,8 +721,8 @@ body[data-page="login"] .section--navy .btn--light:hover, body[data-page="login"
 .footer__info { display: grid; justify-items: end; gap: 6px; text-align: right; }
 .footer__tagline { margin: 0; font-size: .95rem; }
 .footer__legal { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 12px; font-size: .88rem; }
-.footer__legal a { text-decoration: underline; text-underline-offset: 3px; }
-.footer__legal a:hover { color: var(--gold-500); }
+.footer__legal a { display: inline-block; color: var(--navy-700); text-decoration: none; transition: transform .2s var(--ease); } /* grows slightly on hover without moving the other links */
+.footer__legal a:hover, .footer__legal a:focus-visible { color: var(--navy-700); transform: scale(1.08); }
 .footer__linkedin { position: relative; flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 6px; background: var(--navy-700); color: var(--white); transition: background .2s; margin-right: 10px; }
 .footer__linkedin:hover { background: var(--gold-500); }
 .footer__linkedin::after { content: "®"; position: absolute; right: -9px; bottom: -4px; font-size: 10px; line-height: 1; color: var(--navy-700); }
@@ -1321,7 +1321,9 @@ main .section .svc-group__keys li {
 .legal-list { margin: 0 0 1.2em; padding-left: 1.3em; list-style: disc; }
 .legal-list li { margin-bottom: .5em; }
 .legal-list li::marker { color: var(--gold-500); }
-.legal a { color: var(--navy-700); text-decoration: underline; text-decoration-color: var(--gold-500); text-underline-offset: 3px; }
+.legal a { color: var(--navy-700); text-decoration: none; -webkit-text-stroke: 0 currentColor; transition: -webkit-text-stroke-width .2s var(--ease); }
+/* Slightly bolder on hover with a thin stroke: the letters keep their width, so the paragraph never moves (client, Dec 4 2026) */
+.legal a:hover, .legal a:focus-visible { -webkit-text-stroke-width: .45px; }
 
 /* Our Firm › Overview: team photo carousel (client, Nov 26 2026) */
 .team-slides { isolation: isolate; background: var(--navy-900); }
@@ -1353,3 +1355,32 @@ body[data-page="practice-areas"] main .section .svc-group__keys li { background:
 body[data-page="practice-areas"] .svc-group__keys li::before,
 body[data-page="practice-areas"] .svc-index__nav a::before { background: var(--pa-sand); }
 body[data-page="practice-areas"] .check-list li::before { border-color: var(--navy-700); }
+/* Practice Areas side menu without the vertical marker line (client, Dec 4 2026): the active item stays navy and bold */
+.svc-index__nav a::before { display: none; }
+@media (min-width: 900px) { .svc-index__nav a { padding-left: 0; } }
+
+/* ==========================================================================
+   No gold on hover in Contact us and the side menu (client, Dec 4 2026): navy / white,
+   with the same effects used elsewhere (slight grow, bolder text)
+   ========================================================================== */
+.contact-info__phone a { display: inline-block; transform-origin: left center; transition: transform .2s var(--ease); }
+.contact-info__phone a:hover, .contact-info__phone a:focus-visible { color: var(--navy-700); transform: scale(1.05); }
+.to-top:hover { background: var(--navy-500); color: var(--white); }
+.footer__linkedin:hover { background: var(--navy-500); }
+/* Side menu (☰): current page and hover in white, bolder */
+.sidenav__link { transition: color .2s, font-weight .2s; }
+.sidenav__link:hover, .sidenav__link[aria-current="page"] { color: var(--white); font-weight: 800; }
+.sidenav__sub a { border-left: 0; } /* no vertical line in the submenus (client, Dec 4 2026) */
+.sidenav__sub a:hover { color: var(--white); }
+.sidenav__foot a:not(.btn):hover { color: var(--white); }
+.sidenav__foot .btn--light:hover, .sidenav__foot .btn--light:focus-visible { background: var(--gray-100); color: var(--navy-700); border-color: var(--gray-100); }
+
+/* Shorter page banners on desktop / wide screens only (client, Dec 4 2026).
+   The top space only has to clear the header (its items end ~80–100px down), not its full reserved height. */
+@media (min-width: 1024px) {
+  .page-hero { padding-block: clamp(130px, 9vw, 170px) clamp(40px, 3.4vw, 64px); }
+}
+
+/* Cookie panel without gold (client, Dec 4 2026): "Accept" is a white button with a light border */
+.consent-panel .consent-accept { border-color: var(--gray-300); }
+.consent-switch input:focus-visible + .consent-switch__track { outline-color: var(--navy-700); }

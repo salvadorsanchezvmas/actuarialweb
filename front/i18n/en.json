@@ -16,7 +16,7 @@
   "actuarial_factor_has_been_an_outstanding": "“Actuarial Factor has been an outstanding partner for the last 10 years. Their team brings expertise and professionalism to every engagement, handles complex matters with clarity and care, and consistently delivers to the highest standards of quality.”",
   "actuarial_factor_home": "Actuarial Factor — Home",
   "actuarial_factor_is_an_exhibitor_make": "Actuarial Factor is an Exhibitor. Make sure to stop by Booth 54 to learn how Actuarial Factor can help you achieve your goals in the captive insurance world.",
-  "actuarial_factor_llc_is_an_international": "Actuarial Factor, LLC is an international and independent actuarial consulting firm, founded in 2014, with the purpose of providing tailored actuarial services with the highest quality standards and expertise in every line of business across all jurisdictions in the United States, Latin America, and the Caribbean. We celebrated our 10th year anniversary in 2024. Our clients include property and casualty (re)insurance companies, life and health (re)insurance companies, managing general agents (MGAs), insurtechs, self-insured entities, and captive insurance companies.",
+  "actuarial_factor_llc_is_an_international": "Actuarial Factor, LLC is an international and independent actuarial consulting firm, founded in 2014, with the purpose of providing tailored actuarial services with the highest quality standards and expertise in every line of business across all jurisdictions in the United States, Latin America, and the Caribbean. Our clients include property and casualty (re)insurance companies, life and health (re)insurance companies, managing general agents (MGAs), insurtechs, self-insured entities, and captive insurance companies.",
   "actuarial_factor_llc_is_an_international_2": "Actuarial Factor, LLC is an international and independent actuarial consulting firm, founded in 2014, with the purpose of providing tailored actuarial services with the highest quality standards and expertise in every line of business across all jurisdictions in the United States, Latin America, and the Caribbean. Our clients include property and casualty (re)insurance companies, life and health (re)insurance companies, managing general agents (MGAs), insurtechs, self-insured entities, and captive insurance companies.",
   "actuarial_factor_llc_nominated_for_actuarial": "Actuarial Factor LLC Nominated for Actuarial Firm of the Year",
   "actuarial_factor_on_linkedin": "Actuarial Factor on LinkedIn",
@@ -171,7 +171,7 @@
   "js.network": "We could not connect to the server. Please try again later.",
   "js.newsletter_success": "You are now subscribed. Thank you!",
   "js.next_month": "Next month",
-  "js.no_positions": "There are no open positions right now. Send us your CV to <a href=\"mailto:info@actuarialfactor.com\">info@actuarialfactor.com</a>.",
+  "js.no_positions": "There are no open positions right now. Send us your resume to <a href=\"mailto:info@actuarialfactor.com\">info@actuarialfactor.com</a>.",
   "js.no_posts": "There are no posts in this category yet.",
   "js.passwords_mismatch": "Passwords do not match.",
   "js.phone_invalid": "Please enter a valid phone number.",
@@ -182,7 +182,7 @@
   "js.read_more": "Read more",
   "js.required": "This field is required.",
   "js.reset_success": "Your password has been updated. You can now sign in.",
-  "js.send_cv": "Send us your CV to <a href=\"mailto:info@actuarialfactor.com\">info@actuarialfactor.com</a>",
+  "js.send_cv": "Send us your resume to <a href=\"mailto:info@actuarialfactor.com\">info@actuarialfactor.com</a>",
   "js.sending": "Sending…",
   "js.show_less": "Show less",
   "js.show_password": "Show password",
@@ -460,5 +460,8 @@
   "hero.captive_insurance": "Captive Insurance and <span>Self-Insurance</span>",
   "hero.privacy_policy": "Privacy <span>Policy</span>",
   "hero.sitemap": "<span>Sitemap</span>",
-  "hero.terms_of_use": "Terms of <span>Use</span>"
+  "hero.terms_of_use": "Terms of <span>Use</span>",
+  "schedule_a_meeting": "Schedule a Meeting",
+  "business_hours": "Business hours",
+  "monday_to_friday_8_am_5_pm_et": "Monday to Friday, 8:00 a.m. – 5:00 p.m. ET"
 }

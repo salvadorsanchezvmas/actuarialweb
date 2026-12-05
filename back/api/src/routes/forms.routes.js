@@ -7,7 +7,7 @@ const { formLimiter } = require('../middleware/security');
 const { asyncHandler, HttpError } = require('../utils/http');
 const { SUPPORTED } = require('../utils/i18n');
 
-const SERVICES = ['pricing', 'reserving', 'captive', 'mergers', 'litigation', 'other'];
+const SERVICES = ['meeting', 'pricing', 'reserving', 'captive', 'mergers', 'litigation', 'other'];
 
 /** POST /contact — "Schedule a consultation" form */
 router.post(

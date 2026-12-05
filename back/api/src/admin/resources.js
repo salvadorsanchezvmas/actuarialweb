@@ -151,7 +151,7 @@ module.exports = {
       { name: 'company', label: 'Empresa', type: 'readonly', list: true },
       { name: 'email', label: 'Correo', type: 'readonly', list: true },
       { name: 'phone', label: 'Teléfono', type: 'readonly' },
-      { name: 'service', label: 'Servicio', type: 'readonly', list: true, values: ['pricing', 'reserving', 'captive', 'mergers', 'litigation', 'other'] },
+      { name: 'service', label: 'Servicio', type: 'readonly', list: true, values: ['meeting', 'pricing', 'reserving', 'captive', 'mergers', 'litigation', 'other'] },
       { name: 'preferred_date', label: 'Fecha preferida', type: 'readonly' },
       { name: 'subject', label: 'Asunto', type: 'readonly' },
       { name: 'message', label: 'Mensaje', type: 'readonly' },

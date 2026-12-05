@@ -169,9 +169,9 @@
     var actions = expanded
       ? '<button type="button" class="btn btn--outline" data-consent-reject>' + t('reject_short') + '</button>' +
         '<button type="button" class="btn btn--navy" data-consent-confirm>' + t('save') + '</button>' +
-        '<button type="button" class="btn btn--gold" data-consent-all>' + t('accept_short') + '</button>'
+        '<button type="button" class="btn btn--light consent-accept" data-consent-all>' + t('accept_short') + '</button>'
       : '<button type="button" class="btn btn--outline" data-consent-reject>' + t('reject_short') + '</button>' +
-        '<button type="button" class="btn btn--gold" data-consent-all>' + t('accept_short') + '</button>' +
+        '<button type="button" class="btn btn--light consent-accept" data-consent-all>' + t('accept_short') + '</button>' +
         '<button type="button" class="consent-panel__link" data-consent-more aria-expanded="false">' + t('customize') + '</button>';
     modal.innerHTML =
       '<div class="consent-panel' + (expanded ? ' is-expanded' : '') + '" role="dialog" aria-modal="false" aria-labelledby="consent-title">' +
