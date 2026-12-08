@@ -1,0 +1,216 @@
+{
+  "webkit": "18.0",
+  "date": "2026-10-28T23:00:50.609Z",
+  "report": [
+    {
+      "device": "iPhone 14",
+      "check": "Aviso de cookies aparece en primera visita",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "device": "iPhone 14",
+      "check": "Aceptar cookies guarda la elección",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "device": "iPhone 14",
+      "check": "Sin scroll horizontal: /",
+      "ok": true,
+      "detail": "390px / 390px"
+    },
+    {
+      "device": "iPhone 14",
+      "check": "Video: atributos que iOS exige (muted, playsinline, loop, autoplay)",
+      "ok": true,
+      "detail": "completos"
+    },
+    {
+      "device": "iPhone 14",
+      "check": "Video: versión correcta para el tamaño de pantalla",
+      "ok": true,
+      "detail": "hero-miami-mobile.mp4"
+    },
+    {
+      "device": "iPhone 14",
+      "check": "Video reproduciéndose",
+      "ok": true,
+      "detail": "readyState 4, reproduciendo"
+    },
+    {
+      "device": "iPhone 14",
+      "check": "Sin scroll horizontal: /our-firm",
+      "ok": true,
+      "detail": "390px / 390px"
+    },
+    {
+      "device": "iPhone 14",
+      "check": "Sin scroll horizontal: /practice-areas",
+      "ok": true,
+      "detail": "390px / 390px"
+    },
+    {
+      "device": "iPhone 14",
+      "check": "Sin scroll horizontal: /insights",
+      "ok": true,
+      "detail": "390px / 390px"
+    },
+    {
+      "device": "iPhone 14",
+      "check": "Sin scroll horizontal: /post?slug=actuarial-factor-10th-anniversary",
+      "ok": true,
+      "detail": "390px / 390px"
+    },
+    {
+      "device": "iPhone 14",
+      "check": "Sin scroll horizontal: /contact",
+      "ok": true,
+      "detail": "390px / 390px"
+    },
+    {
+      "device": "iPhone 14",
+      "check": "Sin scroll horizontal: /login",
+      "ok": true,
+      "detail": "390px / 390px"
+    },
+    {
+      "device": "iPhone 14",
+      "check": "Cambio de idioma ES → EN",
+      "ok": true,
+      "detail": "Highest level of actuarial expertise"
+    },
+    {
+      "device": "iPhone 14",
+      "check": "Tarjeta de oficina gira (toque)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "device": "iPhone 14",
+      "check": "Menú lateral abre",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "device": "iPhone 14",
+      "check": "Login → SAW con sesión (cookie HttpOnly)",
+      "ok": true,
+      "detail": "http://localhost:4000/SAW/"
+    },
+    {
+      "device": "iPhone 14",
+      "check": "SAW: campos a 16px (evita zoom automático de iOS)",
+      "ok": true,
+      "detail": "16px"
+    },
+    {
+      "device": "iPhone 14",
+      "check": "Sin errores de JavaScript",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "device": "Safari Mac",
+      "check": "Aviso de cookies aparece en primera visita",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "device": "Safari Mac",
+      "check": "Aceptar cookies guarda la elección",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "device": "Safari Mac",
+      "check": "Sin scroll horizontal: /",
+      "ok": true,
+      "detail": "1440px / 1440px"
+    },
+    {
+      "device": "Safari Mac",
+      "check": "Video: atributos que iOS exige (muted, playsinline, loop, autoplay)",
+      "ok": true,
+      "detail": "completos"
+    },
+    {
+      "device": "Safari Mac",
+      "check": "Video: versión correcta para el tamaño de pantalla",
+      "ok": true,
+      "detail": "hero-miami.mp4"
+    },
+    {
+      "device": "Safari Mac",
+      "check": "Video reproduciéndose",
+      "ok": true,
+      "detail": "readyState 4, reproduciendo"
+    },
+    {
+      "device": "Safari Mac",
+      "check": "Sin scroll horizontal: /our-firm",
+      "ok": true,
+      "detail": "1440px / 1440px"
+    },
+    {
+      "device": "Safari Mac",
+      "check": "Sin scroll horizontal: /practice-areas",
+      "ok": true,
+      "detail": "1440px / 1440px"
+    },
+    {
+      "device": "Safari Mac",
+      "check": "Sin scroll horizontal: /insights",
+      "ok": true,
+      "detail": "1440px / 1440px"
+    },
+    {
+      "device": "Safari Mac",
+      "check": "Sin scroll horizontal: /post?slug=actuarial-factor-10th-anniversary",
+      "ok": true,
+      "detail": "1440px / 1440px"
+    },
+    {
+      "device": "Safari Mac",
+      "check": "Sin scroll horizontal: /contact",
+      "ok": true,
+      "detail": "1440px / 1440px"
+    },
+    {
+      "device": "Safari Mac",
+      "check": "Sin scroll horizontal: /login",
+      "ok": true,
+      "detail": "1440px / 1440px"
+    },
+    {
+      "device": "Safari Mac",
+      "check": "Cambio de idioma ES → EN",
+      "ok": true,
+      "detail": "Highest level of actuarial expertise"
+    },
+    {
+      "device": "Safari Mac",
+      "check": "Tarjeta de oficina gira (hover)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "device": "Safari Mac",
+      "check": "Menú lateral abre",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "device": "Safari Mac",
+      "check": "Login → SAW con sesión (cookie HttpOnly)",
+      "ok": true,
+      "detail": "http://localhost:4000/SAW/"
+    },
+    {
+      "device": "Safari Mac",
+      "check": "Sin errores de JavaScript",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}
