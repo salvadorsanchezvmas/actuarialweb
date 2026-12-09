@@ -1449,3 +1449,5 @@ main .section .contact-info__item .contact-info__entity { font-size: .92em; } /*
 html:not([lang="es"]) .legal-doc--es, html[lang="es"] .legal-doc--en { display: none; }
 .legal-doc > h2:first-of-type { margin-top: .6em; }
 .legal-indent { padding-left: clamp(16px, 2.5vw, 36px); }
+/* "Offices" in the Our Offices title: minimal letter spacing (client, Dec 8 2026) */
+#offices-title span { letter-spacing: .01em; }

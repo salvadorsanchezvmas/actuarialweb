@@ -424,5 +424,6 @@
   "our_services_title": "Nuestros <span>servicios</span>",
   "our_services_label": "Nuestros servicios",
   "hours_us": "Lunes a viernes, de 8:00 a 17:00 h (hora del Este, ET)",
-  "hours_mx": "Lunes a viernes, de 7:00 a 16:00 h (hora de la Ciudad de México)"
+  "hours_mx": "Lunes a viernes, de 7:00 a 16:00 h (hora de la Ciudad de México)",
+  "find_us_title": "Dónde <span>encontrarnos</span>"
 }
