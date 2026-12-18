@@ -41,6 +41,28 @@ router.post('/sync', adminOnly, asyncHandler(async (req, res) => {
   res.json({ data: await repo.sync() });
 }));
 
+/* ---------- Admin: which OneDrive folder holds the repository ---------- */
+const needOneDrive = (req, res, next) => {
+  if (env.repository.driver !== 'onedrive') return next(new HttpError(409, 'Solo aplica cuando el repositorio usa OneDrive (REPO_DRIVER=onedrive).'));
+  next();
+};
+router.get('/onedrive/folders', adminOnly, needOneDrive, asyncHandler(async (req, res) => {
+  res.json({ data: await storage.onedrive.browse(req.query.path || '') });
+}));
+router.post('/onedrive/folders', adminOnly, needOneDrive, asyncHandler(async (req, res) => {
+  const { parent, name } = req.body || {};
+  res.status(201).json({ data: await storage.onedrive.createFolder(parent || '', name) });
+}));
+router.put('/onedrive/root', adminOnly, needOneDrive, asyncHandler(async (req, res) => {
+  const { path: target, moveFiles } = req.body || {};
+  const out = await storage.onedrive.setRootFolder(target, { moveFiles: moveFiles === true, userId: req.user.id });
+  // refresh the file list against the new folder (new paths, files added there, files left behind)
+  let sync = null;
+  try { sync = await repo.sync(); } catch (err) { sync = { error: err.message }; }
+  console.info(`[repository] root folder changed by user ${req.user.id}: "${out.previous}" -> "${out.rootFolder}" (moved ${out.moved}, failed ${out.failed.length})`);
+  res.json({ data: { ...out, sync } });
+}));
+
 // Delegated (personal OneDrive): one-time states for the OAuth round trip
 const pendingStates = new Map();
 router.post('/onedrive/connect', adminOnly, (req, res) => {

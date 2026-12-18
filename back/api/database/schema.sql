@@ -247,3 +247,12 @@ CREATE TABLE IF NOT EXISTS integration_tokens (
   token_enc      TEXT NOT NULL,
   updated_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Admin settings editable from SAW (e.g. 'onedrive.root_folder'); missing keys fall back to .env
+CREATE TABLE IF NOT EXISTS app_settings (
+  setting_key    VARCHAR(80)  NOT NULL PRIMARY KEY,
+  setting_value  TEXT         NULL,
+  updated_by     INT UNSIGNED NULL,
+  updated_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_setting_user FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -9,7 +9,8 @@
  *                          (OAuth code flow); the refresh token is stored
  *                          encrypted (AES-256-GCM) in integration_tokens.
  *
- * Files are uploaded under ONEDRIVE_ROOT_FOLDER/<folder>/<file name>.
+ * Files are uploaded under <root folder>/<folder>/<file name>. The root folder is chosen by an
+ * admin in SAW (app_settings 'onedrive.root_folder'); ONEDRIVE_ROOT_FOLDER is the default.
  * Deleted items go to the OneDrive recycle bin (recoverable).
  */
 const fs = require('fs');
@@ -94,7 +95,38 @@ function driveBase() {
   return `/users/${encodeURIComponent(cfg.userId)}/drive`;
 }
 const encPath = (p) => p.split('/').filter(Boolean).map(encodeURIComponent).join('/');
-const fullPath = (folder) => [cfg.rootFolder, folder].filter(Boolean).join('/');
+const itemUrl = (p) => (p ? `${driveBase()}/root:/${encPath(p)}` : `${driveBase()}/root`);
+const childrenUrl = (p) => (p ? `${driveBase()}/root:/${encPath(p)}:/children` : `${driveBase()}/root/children`);
+
+/* ---------- Root folder of the repository (chosen in SAW, default from .env) ---------- */
+const ROOT_KEY = 'onedrive.root_folder';
+let rootCache = { value: null, at: 0 };
+async function rootSetting() {
+  const row = await db.queryOne('SELECT setting_value FROM app_settings WHERE setting_key = ?', [ROOT_KEY]);
+  return row && row.setting_value ? row.setting_value : null;
+}
+async function rootFolder() {
+  if (rootCache.value !== null && Date.now() - rootCache.at < 60000) return rootCache.value;
+  const value = (await rootSetting()) || cfg.rootFolder;
+  rootCache = { value, at: Date.now() };
+  return value;
+}
+const fullPath = async (folder) => [await rootFolder(), folder].filter(Boolean).join('/');
+
+/** "A/B/C" with safe segments (OneDrive rules), or throws a 422 */
+function cleanPath(input) {
+  const parts = String(input || '').replace(/\\/g, '/').split('/').map((x) => x.trim()).filter(Boolean);
+  if (parts.length > 10) throw new HttpError(422, 'La ruta tiene demasiados niveles (máximo 10).');
+  for (const p of parts) cleanName(p);
+  return parts.join('/');
+}
+function cleanName(name) {
+  const n = String(name || '').trim();
+  if (!n) throw new HttpError(422, 'Escriba un nombre para la carpeta.');
+  if (n.length > 120) throw new HttpError(422, 'El nombre de la carpeta es demasiado largo (máximo 120 caracteres).');
+  if (/["*:<>?\/\\|]/.test(n) || /^\.+$/.test(n) || /[. ]$/.test(n)) throw new HttpError(422, `Nombre de carpeta no válido: «${n}». No use " * : < > ? / \\ | ni termine en punto.`);
+  return n;
+}
 
 async function graph(method, url, { body, headers, raw, retry = true } = {}) {
   const token = await getAccessToken();
@@ -121,9 +153,14 @@ async function graph(method, url, { body, headers, raw, retry = true } = {}) {
 
 /** Creates the folder chain (root folder + subfolder) if needed; returns the folder item */
 async function ensureFolder(folder) {
-  const target = fullPath(folder);
+  return ensurePath(await fullPath(folder));
+}
+
+/** Creates every folder of an absolute path (from the drive root) if needed; returns the last one */
+async function ensurePath(target) {
+  if (!target) return graph('GET', itemUrl(''));
   try {
-    return await graph('GET', `${driveBase()}/root:/${encPath(target)}`);
+    return await graph('GET', itemUrl(target));
   } catch (err) { if (err.status !== 404) throw err; }
   let parent = '';
   let item = null;
@@ -176,7 +213,8 @@ module.exports = {
 
   async status() {
     const missing = missingConfig();
-    const base = { driver: 'onedrive', auth: cfg.auth, rootFolder: cfg.rootFolder };
+    const chosen = await rootSetting().catch(() => null);
+    const base = { driver: 'onedrive', auth: cfg.auth, rootFolder: chosen || cfg.rootFolder, rootFolderSource: chosen ? 'saw' : 'env', defaultRootFolder: cfg.rootFolder };
     if (missing.length) return { ...base, configured: false, connected: false, message: `Falta configurar: ${missing.join(', ')}.` };
     if (cfg.auth === 'delegated') {
       const row = await db.queryOne('SELECT account FROM integration_tokens WHERE provider = ?', [PROVIDER]);
@@ -199,7 +237,7 @@ module.exports = {
 
   async upload({ localPath, size, folder, fileName }) {
     await ensureFolder(folder);
-    const target = `${fullPath(folder)}/${fileName}`;
+    const target = `${await fullPath(folder)}/${fileName}`;
     if (size <= SIMPLE_UPLOAD_MAX) {
       const body = await fs.promises.readFile(localPath);
       const item = await graph('PUT', `${driveBase()}/root:/${encPath(target)}:/content?@microsoft.graph.conflictBehavior=rename`, {
@@ -252,7 +290,7 @@ module.exports = {
     await ensureFolder('');
     const out = [];
     const walk = async (folder, depth) => {
-      let url = `${driveBase()}/root:/${encPath(fullPath(folder))}:/children?$top=200&$select=id,name,size,file,folder,webUrl`;
+      let url = `${childrenUrl(await fullPath(folder))}?$top=200&$select=id,name,size,file,folder,webUrl`;
       while (url) {
         const page = await graph('GET', url);
         for (const it of page.value || []) {
@@ -264,6 +302,80 @@ module.exports = {
     };
     await walk('', 0);
     return out;
+  },
+
+  /* ---------- Admin: choose the repository folder ---------- */
+  cleanPath,
+
+  /** Subfolders of a folder (path from the drive root; '' = the root of the drive) */
+  async browse(input) {
+    const p = cleanPath(input);
+    const folders = [];
+    let url = `${childrenUrl(p)}?$top=200&$select=id,name,folder`;
+    try {
+      while (url && folders.length < 1000) {
+        const page = await graph('GET', url);
+        for (const it of page.value || []) if (it.folder) folders.push({ name: it.name, path: p ? `${p}/${it.name}` : it.name, children: it.folder.childCount || 0 });
+        url = page['@odata.nextLink'] || null;
+      }
+    } catch (err) {
+      if (err.status === 404) throw new HttpError(404, `La carpeta «${p}» no existe en OneDrive.`);
+      throw err;
+    }
+    folders.sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
+    return { path: p, folders, current: await rootFolder() };
+  },
+
+  async createFolder(parentInput, nameInput) {
+    const parent = cleanPath(parentInput);
+    const name = cleanName(nameInput);
+    try {
+      await graph('POST', childrenUrl(parent), { body: { name, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' } });
+    } catch (err) {
+      if (err.graphCode === 'nameAlreadyExists' || err.status === 409) throw new HttpError(409, `Ya existe una carpeta llamada «${name}» aquí.`);
+      throw err;
+    }
+    return { path: parent ? `${parent}/${name}` : name };
+  },
+
+  /**
+   * Makes another folder the repository root. moveFiles: the content of the current
+   * root (files and subfolders) is moved into the new one, so every file keeps its
+   * OneDrive id and its relative folder; otherwise it stays where it is.
+   */
+  async setRootFolder(input, { moveFiles, userId }) {
+    const target = cleanPath(input);
+    if (!target) throw new HttpError(422, 'Elija una carpeta: la raíz de OneDrive no se puede usar como repositorio.');
+    const current = await rootFolder();
+    const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+    if (same(target, current)) throw new HttpError(409, 'Esa ya es la carpeta del repositorio.');
+    const inside = (a, b) => a.toLowerCase().startsWith(b.toLowerCase() + '/');
+    if (inside(target, current) || inside(current, target)) {
+      throw new HttpError(422, 'La nueva carpeta no puede estar dentro de la actual (ni al revés). Elija una carpeta fuera de «' + current + '».');
+    }
+    const dest = await ensurePath(target);
+    const result = { rootFolder: target, previous: current, moved: 0, failed: [] };
+    if (moveFiles) {
+      let url = `${childrenUrl(current)}?$top=200&$select=id,name`;
+      const items = [];
+      try {
+        while (url) { const page = await graph('GET', url); items.push(...(page.value || [])); url = page['@odata.nextLink'] || null; }
+      } catch (err) { if (err.status !== 404) throw err; } // the old folder no longer exists: nothing to move
+      for (const it of items) {
+        try {
+          await graph('PATCH', `${driveBase()}/items/${encodeURIComponent(it.id)}`, {
+            body: { parentReference: { id: dest.id }, '@microsoft.graph.conflictBehavior': 'rename' },
+          });
+          result.moved++;
+        } catch (err) { result.failed.push(`${it.name}: ${err.message}`); }
+      }
+    }
+    await db.query(
+      'INSERT INTO app_settings (setting_key, setting_value, updated_by) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_by = VALUES(updated_by)',
+      [ROOT_KEY, target, userId || null]
+    );
+    rootCache = { value: target, at: Date.now() };
+    return result;
   },
 
   /* ---------- Delegated mode: one-time connection by an admin ---------- */

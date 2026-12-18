@@ -1111,6 +1111,7 @@
       if (state.features.repositorySettings && info.driver === 'onedrive') {
         if (info.auth === 'delegated' && info.configured && !info.connected) btns += '<button class="saw-btn saw-btn--gold" type="button" data-connect>Conectar OneDrive</button>';
         if (info.auth === 'delegated' && info.connected) btns += '<button class="saw-btn saw-btn--ghost" type="button" data-disconnect>Desconectar</button>';
+        if (info.connected) btns += '<button class="saw-btn saw-btn--ghost" type="button" data-root>Cambiar carpeta</button>';
         if (info.connected) btns += '<button class="saw-btn saw-btn--ghost" type="button" data-sync>Sincronizar con OneDrive</button>';
       }
       box.innerHTML = '<div class="saw-repo-status__main"><span class="saw-repo-status__dot ' + dot + '"></span><div><strong>' + esc(where) + '</strong>' +
@@ -1124,6 +1125,10 @@
           if (ok) api('DELETE', '/admin/repository/onedrive/connection').then(function () { toast('OneDrive desconectado.', 'ok'); statusCard(root, onChange); }).catch(errorToast);
         });
       });
+      var r = $('[data-root]', box);
+      if (r) r.addEventListener('click', function () {
+        folderPicker(info.rootFolder, function () { statusCard(root, onChange); if (onChange) onChange(); });
+      });
       var s = $('[data-sync]', box);
       if (s) s.addEventListener('click', function () {
         s.disabled = true; s.textContent = 'Sincronizando…';
@@ -1133,6 +1138,83 @@
         }).catch(errorToast).finally(function () { s.disabled = false; s.textContent = 'Sincronizar con OneDrive'; });
       });
     }).catch(function (err) { box.innerHTML = '<span class="saw-repo-status__dot is-bad"></span> ' + esc(err.message); });
+  }
+
+  /* ---- Admin: choose the OneDrive folder that holds the repository ---- */
+  function folderPicker(currentRoot, onDone) {
+    var parentOf = function (p) { var i = p.lastIndexOf('/'); return i < 0 ? '' : p.slice(0, i); };
+    var same = function (a, b) { return a.toLowerCase() === b.toLowerCase(); };
+    var inside = function (a, b) { return a.toLowerCase().indexOf(b.toLowerCase() + '/') === 0; };
+    var path = parentOf(currentRoot || '');
+    var m = openModal(
+      '<div class="saw-modal__head"><h2>Carpeta del repositorio</h2><button class="saw-btn saw-btn--ghost saw-btn--sm" type="button" data-close>Cerrar</button></div>' +
+      '<div class="saw-modal__body saw-picker">' +
+        '<p class="saw-picker__current">Carpeta actual: <strong>' + esc(currentRoot || '—') + '</strong></p>' +
+        '<nav class="saw-crumbs saw-picker__crumbs" aria-label="Ruta" data-crumbs></nav>' +
+        '<div class="saw-picker__list" data-list aria-live="polite"></div>' +
+        '<div class="saw-picker__new"><input class="saw-input" type="text" maxlength="120" placeholder="Nombre de la nueva carpeta" aria-label="Nombre de la nueva carpeta" data-new>' +
+          '<button class="saw-btn saw-btn--ghost" type="button" data-create>Crear carpeta aquí</button></div>' +
+        '<label class="saw-picker__move"><input type="checkbox" data-move checked> <span>Mover los archivos y subcarpetas de la carpeta actual a la nueva</span></label>' +
+        '<p class="saw-field__help" data-help></p>' +
+      '</div>' +
+      '<div class="saw-modal__foot"><button class="saw-btn saw-btn--ghost" type="button" data-close>Cancelar</button>' +
+        '<button class="saw-btn" type="button" data-use>Usar esta carpeta</button></div>');
+    var box = m.box, list = $('[data-list]', box), crumbs = $('[data-crumbs]', box), use = $('[data-use]', box), move = $('[data-move]', box), help = $('[data-help]', box);
+    var helpText = function () {
+      help.textContent = move.checked
+        ? 'Los archivos conservan sus enlaces y aparecen en la nueva carpeta. En OneDrive, la carpeta anterior queda vacía.'
+        : 'Los archivos actuales se quedan en la carpeta anterior y, al sincronizar, aparecerán como «no encontrados» en el SAW.';
+    };
+    move.addEventListener('change', helpText); helpText();
+    var refreshUse = function () {
+      var bad = !path || same(path, currentRoot || '') || inside(path, currentRoot || '') || inside(currentRoot || '', path);
+      use.disabled = bad;
+      use.title = !path ? 'Entre a una carpeta para elegirla.' : same(path, currentRoot || '') ? 'Esa ya es la carpeta del repositorio.' : bad ? 'No puede estar dentro de la carpeta actual (ni al revés).' : '';
+    };
+    function load(p) {
+      list.innerHTML = '<p class="saw-muted">Cargando…</p>';
+      api('GET', '/admin/repository/onedrive/folders?path=' + encodeURIComponent(p)).then(function (res) {
+        path = res.data.path;
+        var parts = path ? path.split('/') : [];
+        crumbs.innerHTML = '<a href="#" data-go="">OneDrive</a>' + parts.map(function (name, i) {
+          var to = parts.slice(0, i + 1).join('/');
+          return '<span>/</span>' + (i === parts.length - 1 ? '<span>' + esc(name) + '</span>' : '<a href="#" data-go="' + esc(to) + '">' + esc(name) + '</a>');
+        }).join('');
+        var rows = res.data.folders.map(function (fo) {
+          var isCurrent = same(fo.path, currentRoot || '');
+          return '<button class="saw-picker__item' + (isCurrent ? ' is-current' : '') + '" type="button" data-go="' + esc(fo.path) + '">' + FOLDER_ICON +
+            '<span class="saw-picker__name">' + esc(fo.name) + '</span>' +
+            (isCurrent ? '<span class="saw-picker__tag">Actual</span>' : '') +
+            '<span class="saw-picker__count">' + fo.children + ' elemento' + (fo.children === 1 ? '' : 's') + '</span></button>';
+        }).join('');
+        list.innerHTML = (path ? '<button class="saw-picker__item saw-picker__up" type="button" data-go="' + esc(parentOf(path)) + '">↑ <span class="saw-picker__name">Subir un nivel</span></button>' : '') +
+          (rows || '<p class="saw-muted">Esta carpeta no tiene subcarpetas.</p>');
+        use.textContent = path ? 'Usar «' + path + '»' : 'Usar esta carpeta';
+        refreshUse();
+      }).catch(function (err) { list.innerHTML = '<p class="saw-field__error">' + esc(err.message) + '</p>'; });
+    }
+    box.addEventListener('click', function (e) {
+      var go = e.target.closest('[data-go]');
+      if (go) { e.preventDefault(); load(go.getAttribute('data-go')); }
+    });
+    $('[data-create]', box).addEventListener('click', function () {
+      var input = $('[data-new]', box), name = input.value.trim();
+      if (!name) { input.focus(); return; }
+      api('POST', '/admin/repository/onedrive/folders', { parent: path, name: name }).then(function (res) {
+        input.value = ''; toast('Carpeta creada.', 'ok'); load(res.data.path);
+      }).catch(errorToast);
+    });
+    use.addEventListener('click', function () {
+      use.disabled = true; use.textContent = move.checked ? 'Moviendo archivos…' : 'Guardando…';
+      api('PUT', '/admin/repository/onedrive/root', { path: path, moveFiles: move.checked }).then(function (res) {
+        var d = res.data;
+        toast('Carpeta del repositorio: «' + d.rootFolder + '».' + (move.checked ? ' Elementos movidos: ' + d.moved + '.' : ''), 'ok');
+        (d.failed || []).forEach(function (msg) { toast('No se pudo mover: ' + msg, 'error'); });
+        if (d.sync && d.sync.error) toast(d.sync.error, 'error');
+        m.close(); if (onDone) onDone();
+      }).catch(function (err) { errorToast(err); use.disabled = false; use.textContent = 'Usar «' + path + '»'; });
+    });
+    load(path);
   }
 
   var FOLDER_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" fill="currentColor"/></svg>';
