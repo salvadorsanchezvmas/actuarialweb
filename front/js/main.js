@@ -33,12 +33,13 @@
       if (isNaN(d)) return '';
       return /-01-01T/.test(d.toISOString()) ? String(d.getUTCFullYear()) : this.formatDate(value);
     },
-    /* Post card shared by Insights and the post page (o.compact: no image or excerpt) */
+    /* Post card shared by Insights and the post page (o.compact: no image or excerpt; o.slide: inside a carousel) */
     postCard: function (p, i, o) {
       var t = function (k) { return window.AF_I18N ? window.AF_I18N.t(k) : k; };
       var url = 'post.html?slug=' + encodeURIComponent(p.slug);
       var compact = o && o.compact;
-      return '<article class="card post-card reveal"' + (i % 3 ? ' data-delay="' + (i % 3) + '"' : '') + '>' +
+      return (o && o.slide ? '<article class="card post-card" role="group" aria-roledescription="slide">'
+        : '<article class="card post-card reveal"' + (i % 3 ? ' data-delay="' + (i % 3) + '"' : '') + '>') +
         (!compact && p.cover_image ? '<a class="post-card__img post-card__img--contain" href="' + url + '" tabindex="-1" aria-hidden="true"><img src="' + this.escape(p.cover_image) + '" alt="" loading="lazy" width="640" height="360"></a>' : '') +
         '<div class="post-card__body">' +
         '<div class="post-card__meta"><span>' + this.escape(p.category_name || t('js.insights')) + '</span><time datetime="' + this.escape(p.published_at) + '">' + this.postDate(p.published_at) + '</time></div>' +
@@ -191,7 +192,7 @@
     });
   });
 
-  /* ---------- Carousel (reviews): scroll-snap track + dots + autoplay ---------- */
+  /* ---------- Carousel (reviews and news): scroll-snap track + dots + optional arrows + autoplay ---------- */
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   AF.initCarousel = function (root) {
     var track = AF.$('.reviews__track', root);
@@ -202,8 +203,10 @@
     var timer = null;
     var paused = false;
     var page = 0;
+    var arrows = AF.$$('[data-carousel-step]', root);
+    var dotLabel = root.getAttribute('data-dot-label') || 'js.carousel_goto';
 
-    function slides() { return AF.$$('.review', track); }
+    function slides() { return AF.$$('.review, .post-card', track); }
     function perView() {
       var s = slides();
       if (!s.length) return 1;
@@ -213,11 +216,12 @@
     function pages() { return Math.max(1, Math.ceil(slides().length / perView())); }
 
     function renderDots() {
-      if (!dotsWrap) return;
       var n = pages();
+      arrows.forEach(function (b) { b.hidden = n < 2; });
+      if (!dotsWrap) return;
       var html = '';
       for (var i = 0; i < n; i++) {
-        html += '<button type="button" role="tab" aria-label="' + t('js.carousel_goto', { n: i + 1, total: n }) + '" aria-selected="' + (i === page) + '" data-page="' + i + '"></button>';
+        html += '<button type="button" role="tab" aria-label="' + t(dotLabel, { n: i + 1, total: n }) + '" aria-selected="' + (i === page) + '" data-page="' + i + '"></button>';
       }
       dotsWrap.innerHTML = n > 1 ? html : '';
     }
@@ -229,11 +233,13 @@
       var n = pages();
       i = (i + n) % n;
       var target = slides()[i * perView()];
-      if (target) track.scrollTo({ left: target.offsetLeft - track.offsetLeft, behavior: reduceMotion ? 'auto' : 'smooth' });
+      if (target) track.scrollTo({ left: target.offsetLeft - track.offsetLeft - (parseFloat(getComputedStyle(track).paddingLeft) || 0), behavior: reduceMotion ? 'auto' : 'smooth' });
       setActive(i);
     }
     // Time on screen grows with the text: 6 s minimum, about 4 words per second, 30 s at most
     function readingTime() {
+      var fixed = Number(root.getAttribute('data-interval')); // cards are scanned, not read in full
+      if (fixed) return fixed;
       var per = perView();
       var words = slides().slice(page * per, page * per + per).reduce(function (n, s) {
         return n + (s.textContent.trim().split(/\s+/).length || 0);
@@ -264,6 +270,11 @@
       }, 120);
     }
     function onDot(e) { var b = e.target.closest('[data-page]'); if (b) { goTo(Number(b.getAttribute('data-page'))); play(); } }
+    function onArrow(e) { goTo(page + Number(e.currentTarget.getAttribute('data-carousel-step'))); play(); }
+    // Slides with links: dragging never opens them
+    var dragged = false;
+    function onClick(e) { if (dragged) { e.preventDefault(); e.stopPropagation(); dragged = false; } }
+    function onNativeDrag(e) { e.preventDefault(); }
     function pause() { paused = true; }
     function resume() { paused = false; }
     var touchT;
@@ -281,6 +292,7 @@
     function onDragStart(e) {
       if (e.pointerType !== 'mouse' || e.button !== 0) return;
       clearTimeout(snapT);
+      dragged = false;
       drag = { x: e.clientX, left: track.scrollLeft, moved: false };
       track.classList.add('is-dragging');
       e.preventDefault();
@@ -288,7 +300,7 @@
     function onDragMove(e) {
       if (!drag) return;
       var dx = e.clientX - drag.x;
-      if (Math.abs(dx) > 3) drag.moved = true;
+      if (Math.abs(dx) > 3) { drag.moved = true; dragged = true; }
       track.scrollLeft = drag.left - dx;
     }
     function onDragEnd(e) {
@@ -302,6 +314,9 @@
       play();
     }
 
+    arrows.forEach(function (b) { b.addEventListener('click', onArrow); });
+    track.addEventListener('click', onClick, true);
+    track.addEventListener('dragstart', onNativeDrag);
     track.addEventListener('pointerdown', onDragStart);
     window.addEventListener('pointermove', onDragMove);
     window.addEventListener('pointerup', onDragEnd);
@@ -324,6 +339,9 @@
       destroy: function () {
         stop();
         clearTimeout(snapT);
+        arrows.forEach(function (b) { b.removeEventListener('click', onArrow); });
+        track.removeEventListener('click', onClick, true);
+        track.removeEventListener('dragstart', onNativeDrag);
         track.removeEventListener('pointerdown', onDragStart);
         window.removeEventListener('pointermove', onDragMove);
         window.removeEventListener('pointerup', onDragEnd);

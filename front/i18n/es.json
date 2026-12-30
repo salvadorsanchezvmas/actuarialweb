@@ -405,5 +405,9 @@
   "our_services_label": "Nuestros servicios",
   "hours_us": "Lunes a viernes, de 8:00 a 17:00 h (hora del Este, ET)",
   "hours_mx": "Lunes a viernes, de 7:00 a 16:00 h (hora de la Ciudad de México)",
-  "find_us_title": "Dónde <span>encontrarnos</span>"
+  "find_us_title": "Dónde <span>encontrarnos</span>",
+  "posts_prev": "Noticias anteriores",
+  "posts_next": "Más noticias",
+  "posts_choose": "Elegir noticias",
+  "js.posts_goto": "Ir a la página de noticias {n} de {total}"
 }

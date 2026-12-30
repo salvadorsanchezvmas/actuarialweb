@@ -988,6 +988,30 @@ main .section .check-list li { position: relative; padding-left: 28px; font-size
    Insights: post cards and post page (content from the API)
    ========================================================================== */
 .posts-static { margin-top: clamp(24px, 2.6vw, 40px); }
+/* Insights: news carousel (client, Dec 30 2026). Track, dots and drag shared with the reviews carousel: 3 / 2 / 1 per view */
+.posts-carousel { --per: 3; --gap: 40px; }
+.posts-carousel__stage { position: relative; container-type: inline-size; }
+.posts-carousel .reviews__track { gap: var(--gap); grid-auto-columns: calc((100% - (var(--per) - 1) * var(--gap)) / var(--per)); margin: 0 -14px; padding: 10px 14px 26px; scroll-padding-inline: 14px; }
+.posts-carousel .post-card { scroll-snap-align: start; }
+.posts-carousel .reviews__track > .lead { grid-column: 1 / -1; width: 100%; }
+.posts-carousel .post-card img { -webkit-user-drag: none; }
+.posts-carousel .reviews__dots { margin-top: 14px; flex-wrap: wrap; }
+.carousel-arrow { width: 44px; height: 44px; flex: none; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid var(--gray-300); background: var(--white); color: var(--navy-700); transition: background .25s, color .25s, border-color .25s; }
+/* Arrows at the sides: outside the cards when there is room, otherwise on the image strip (never over the text) */
+.posts-carousel .carousel-arrow { position: absolute; z-index: 2; top: calc(50% - 8px); transform: translateY(-50%); }
+.posts-carousel .carousel-arrow[data-carousel-step="-1"] { left: max(-72px, calc((1120px - 100vw) / 2 + 16px)); }
+.posts-carousel .carousel-arrow[data-carousel-step="1"] { right: max(-72px, calc((1120px - 100vw) / 2 + 16px)); }
+@media (max-width: 1259px) {
+  .posts-carousel .carousel-arrow { top: calc(10px + (100cqw - (var(--per) - 1) * var(--gap)) / var(--per) * 9 / 32); box-shadow: var(--shadow); }
+  .posts-carousel .carousel-arrow[data-carousel-step="-1"] { left: 10px; }
+  .posts-carousel .carousel-arrow[data-carousel-step="1"] { right: 10px; }
+}
+.carousel-arrow[hidden] { display: none; }
+.carousel-arrow svg { width: 20px; height: 20px; }
+.carousel-arrow:focus-visible { background: var(--navy-700); border-color: var(--navy-700); color: var(--white); }
+@media (hover: hover) { .carousel-arrow:hover { background: var(--navy-700); border-color: var(--navy-700); color: var(--white); } }
+@media (max-width: 1099px) { .posts-carousel { --per: 2; --gap: 24px; } }
+@media (max-width: 699px) { .posts-carousel { --per: 1; --gap: 20px; } }
 a.post-card__img { display: block; }
 .post-card__img img { transition: transform .5s var(--ease); }
 .post-card:hover .post-card__img img { transform: scale(1.04); }

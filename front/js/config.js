@@ -13,5 +13,5 @@ window.AF_CONFIG = Object.freeze({
   API_TIMEOUT_MS: 12000,
   SITE_URL: 'https://www.actuarialfactor.com',
   LOADER_MIN_MS: 600,
-  POSTS_PER_PAGE: 9
+  POSTS_IN_CAROUSEL: 50 // the most the API returns per request
 });

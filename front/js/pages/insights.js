@@ -1,6 +1,6 @@
 /**
- * Insights (News): list of posts with category filter and pagination.
- * Endpoint: GET /posts?page=&limit=&category=
+ * Insights (News): carousel of posts (AF.initCarousel), newest first.
+ * Endpoint: GET /posts?limit=&category=
  */
 (function (AF, api, cfg) {
   'use strict';
@@ -8,10 +8,10 @@
   var t = function (k, v) { return window.AF_I18N ? window.AF_I18N.t(k, v) : k; };
   var grid = AF.$('#posts');
   var filters = AF.$('#post-filters');
-  var pager = AF.$('#posts-pagination');
+  var carousel = AF.$('#posts-carousel');
   if (!grid) return;
 
-  var state = { page: 1, category: new URLSearchParams(location.search).get('category') || '' };
+  var state = { category: new URLSearchParams(location.search).get('category') || '' };
 
   function skeletons(n) {
     var html = '';
@@ -19,32 +19,22 @@
     return html;
   }
 
-  function renderPager(meta) {
-    if (!pager) return;
-    var pages = (meta && meta.pages) || 1;
-    if (pages <= 1) { pager.innerHTML = ''; return; }
-    var html = '';
-    for (var i = 1; i <= pages; i++) {
-      html += '<button type="button" data-page="' + i + '"' + (i === state.page ? ' class="is-active" aria-current="page"' : '') + '>' + i + '</button>';
-    }
-    pager.innerHTML = html;
-  }
-
   function load() {
     grid.setAttribute('aria-busy', 'true');
     grid.innerHTML = skeletons(3);
-    api.endpoints.posts({ page: state.page, limit: cfg.POSTS_PER_PAGE, category: state.category })
+    api.endpoints.posts({ page: 1, limit: cfg.POSTS_IN_CAROUSEL, category: state.category })
       .then(function (res) {
         var list = (res && res.data) || [];
-        grid.innerHTML = list.length ? list.map(function (p, i) { return AF.postCard(p, i); }).join('') : '<p class="lead">' + t('js.no_posts') + '</p>';
-        renderPager(res && res.meta);
-        AF.observeReveal(grid);
+        grid.innerHTML = list.length ? list.map(function (p, i) { return AF.postCard(p, i, { slide: true }); }).join('') : '<p class="lead">' + t('js.no_posts') + '</p>';
+        grid.scrollLeft = 0;
       })
       .catch(function (err) {
         grid.innerHTML = '<p class="lead">' + AF.escape(err.message) + '</p>';
-        renderPager(null);
       })
-      .finally(function () { grid.removeAttribute('aria-busy'); });
+      .finally(function () {
+        grid.removeAttribute('aria-busy');
+        if (carousel) AF.initCarousel(carousel);
+      });
   }
 
   function loadCategories() {
@@ -65,18 +55,7 @@
       if (!btn) return;
       AF.$$('.chip', filters).forEach(function (c) { c.classList.toggle('is-active', c === btn); });
       state.category = btn.getAttribute('data-category');
-      state.page = 1;
       load();
-    });
-  }
-
-  if (pager) {
-    pager.addEventListener('click', function (e) {
-      var btn = e.target.closest('[data-page]');
-      if (!btn) return;
-      state.page = Number(btn.getAttribute('data-page'));
-      load();
-      grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   }
 
