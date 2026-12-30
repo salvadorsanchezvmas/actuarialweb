@@ -44,7 +44,7 @@
 
   <link rel="preload" href="assets/fonts/Raleway-Variable.ttf" as="font" type="font/ttf" crossorigin="">
   
-  <link rel="stylesheet" href="css/main.css?v=20261208a">
+  <link rel="stylesheet" href="css/main.css?v=20261230a">
 </head>
 <body class="is-locked" data-page="insights">
 
@@ -159,39 +159,17 @@
       </div>
     </section>
 
-    <!-- Static posts (client texts, Nov 2026): no API needed, so they also show on GitHub Pages -->
+    <!-- Posts: loaded from the API (SAW > Blog / Publicaciones) by js/pages/insights.js -->
     <section class="section" aria-labelledby="posts-title">
       <div class="container">
         <h2 class="title-lg reveal" id="posts-title" data-i18n-html="latest_news">Latest <span>news</span></h2>
-        <div class="grid grid-3 posts-static" id="posts">
-          <article class="card post-card reveal">
-            <a class="post-card__img post-card__img--contain" href="news-espy-mead-toastmasters-presidency.html" tabindex="-1" aria-hidden="true"><img src="img/news-espy-toastmasters-v2.png" alt="" loading="lazy" width="640" height="360"></a>
-            <div class="post-card__body">
-              <div class="post-card__meta"><span data-i18n="news">News</span><time datetime="2018">2018</time></div>
-              <h3><a href="news-espy-mead-toastmasters-presidency.html" data-i18n="espy_mead_completes_her_presidency_at">Espy Mead Completes her Presidency at Miami Advanced Toastmasters</a></h3>
-              <p class="post-card__excerpt" data-i18n="congratulations_to_espy_mead_principal_of">Congratulations to Espy Mead, principal of Actuarial Factor, who has just completed her presidency term at Miami Advanced Toastmasters. Espy was president from July 2017 to June 2018. She is a Distinguished Toastmaster (DTM), which represents the highest level of educational achievement in Toastmasters.</p>
-              <a class="link-arrow" href="news-espy-mead-toastmasters-presidency.html" data-i18n="read_more">Read more</a>
-            </div>
-          </article>
-          <article class="card post-card reveal" data-delay="1">
-            <a class="post-card__img post-card__img--contain" href="news-vcia-annual-conference-2018.html" tabindex="-1" aria-hidden="true"><img src="img/news-vcia-2018-v2.png" alt="" loading="lazy" width="640" height="360"></a>
-            <div class="post-card__body">
-              <div class="post-card__meta"><span data-i18n="news">News</span><time datetime="2018">2018</time></div>
-              <h3><a href="news-vcia-annual-conference-2018.html" data-i18n="please_join_actuarial_factor_llc_at">Please Join Actuarial Factor LLC at the 2018 VCIA Annual Conference</a></h3>
-              <p class="post-card__excerpt" data-i18n="the_2018_vcia_annual_conference_will">The 2018 VCIA Annual Conference will be held in Burlington, Vermont from August 7, 2018 – August 9, 2018. Over 1000 people in the captive community will gather to attend the educational sessions and network with colleagues from all over the world about the latest trends and ideas in the industry.</p>
-              <a class="link-arrow" href="news-vcia-annual-conference-2018.html" data-i18n="read_more">Read more</a>
-            </div>
-          </article>
-          <article class="card post-card reveal" data-delay="2">
-            <a class="post-card__img post-card__img--contain" href="news-actuarial-firm-of-the-year-nomination.html" tabindex="-1" aria-hidden="true"><img src="img/news-us-captive-awards-2018-v2.png" alt="" loading="lazy" width="640" height="360"></a>
-            <div class="post-card__body">
-              <div class="post-card__meta"><span data-i18n="news">News</span><time datetime="2018">2018</time></div>
-              <h3><a href="news-actuarial-firm-of-the-year-nomination.html" data-i18n="actuarial_factor_llc_nominated_for_actuarial">Actuarial Factor LLC Nominated for Actuarial Firm of the Year</a></h3>
-              <p class="post-card__excerpt" data-i18n="we_are_proud_to_announce_that">We are proud to announce that Actuarial Factor has made the shortlist for the 2018 US Captive Review’s Actuarial Firm of the Year. This award looks to recognize firms who have outperformed their competitors and demonstrated the highest level of excellence over the past 12 months.</p>
-              <a class="link-arrow" href="news-actuarial-firm-of-the-year-nomination.html" data-i18n="read_more">Read more</a>
-            </div>
-          </article>
+        <div class="grid grid-3 posts-static" id="posts" aria-busy="true">
+          <div class="skeleton" aria-hidden="true"></div>
+          <div class="skeleton" aria-hidden="true"></div>
+          <div class="skeleton" aria-hidden="true"></div>
         </div>
+        <noscript><p class="lead">Please enable JavaScript to see the news.</p></noscript>
+        <nav class="pagination" id="posts-pagination" aria-labelledby="posts-title"></nav>
       </div>
     </section>
 
@@ -282,11 +260,12 @@
 
   <button class="to-top" type="button" aria-label="Back to top" data-i18n-attr="aria-label:back_to_top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button>
 
-  <script src="js/config.js?v=20261208a"></script>
-  <script src="js/i18n.js?v=20261208a"></script>
-  <script src="js/api.js?v=20261208a"></script>
-  <script src="js/main.js?v=20261208a"></script>
-  <script src="js/consent.js?v=20261208a"></script>
+  <script src="js/config.js?v=20261230a"></script>
+  <script src="js/i18n.js?v=20261230a"></script>
+  <script src="js/api.js?v=20261230a"></script>
+  <script src="js/main.js?v=20261230a"></script>
+  <script src="js/consent.js?v=20261230a"></script>
+  <script src="js/pages/insights.js?v=20261230a"></script>
 
 
 

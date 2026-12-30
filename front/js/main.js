@@ -27,6 +27,26 @@
       var locale = window.AF_I18N && window.AF_I18N.lang === 'es' ? 'es-MX' : 'en-US';
       return isNaN(d) ? '' : d.toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
     },
+    /* Posts dated January 1st (UTC) only have a known year: show the year alone */
+    postDate: function (value) {
+      var d = new Date(value);
+      if (isNaN(d)) return '';
+      return /-01-01T/.test(d.toISOString()) ? String(d.getUTCFullYear()) : this.formatDate(value);
+    },
+    /* Post card shared by Insights and the post page (o.compact: no image or excerpt) */
+    postCard: function (p, i, o) {
+      var t = function (k) { return window.AF_I18N ? window.AF_I18N.t(k) : k; };
+      var url = 'post.html?slug=' + encodeURIComponent(p.slug);
+      var compact = o && o.compact;
+      return '<article class="card post-card reveal"' + (i % 3 ? ' data-delay="' + (i % 3) + '"' : '') + '>' +
+        (!compact && p.cover_image ? '<a class="post-card__img post-card__img--contain" href="' + url + '" tabindex="-1" aria-hidden="true"><img src="' + this.escape(p.cover_image) + '" alt="" loading="lazy" width="640" height="360"></a>' : '') +
+        '<div class="post-card__body">' +
+        '<div class="post-card__meta"><span>' + this.escape(p.category_name || t('js.insights')) + '</span><time datetime="' + this.escape(p.published_at) + '">' + this.postDate(p.published_at) + '</time></div>' +
+        '<h3><a href="' + url + '">' + this.escape(p.title) + '</a></h3>' +
+        (!compact && p.excerpt ? '<p class="post-card__excerpt">' + this.escape(p.excerpt) + '</p>' : '') +
+        '<a class="link-arrow" href="' + url + '">' + t('js.read_more') + '</a>' +
+        '</div></article>';
+    },
     observeReveal: function (ctx) { AF.$$('.reveal:not(.is-visible)', ctx).forEach(function (el) { revealObserver ? revealObserver.observe(el) : el.classList.add('is-visible'); }); }
   };
 

@@ -985,7 +985,7 @@ main .section .check-list li { position: relative; padding-left: 28px; font-size
 .detail-list .check-list { margin: 0; }
 
 /* ==========================================================================
-   Insights: static posts (no API, works on GitHub Pages)
+   Insights: post cards and post page (content from the API)
    ========================================================================== */
 .posts-static { margin-top: clamp(24px, 2.6vw, 40px); }
 a.post-card__img { display: block; }
@@ -1077,6 +1077,9 @@ body[data-page="contact"] .page-hero .hero__media img { object-position: 50% 100
 .post-static__cover img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
 .post-static__cover--contain { display: grid; place-items: center; background: #f4f5f8; padding: clamp(20px, 3vw, 36px); }
 .post-static__cover--contain img { width: auto; aspect-ratio: auto; max-width: 100%; height: clamp(180px, 22vw, 300px); object-fit: contain; border-radius: 6px; }
+/* Whole image, centered: no fixed ratio and no .article img margins */
+.article .post-static__cover--contain { aspect-ratio: auto; }
+.article .post-static__cover img { margin: 0; }
 
 /* Article pages (static posts and post.html) start with the white header: use the compact sticky size
    from the top, so there's no tall empty band above the content */

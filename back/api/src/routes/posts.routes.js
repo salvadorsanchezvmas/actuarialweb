@@ -32,7 +32,7 @@ router.get('/', asyncHandler(async (req, res) => {
             ${tcol('c.name', lang, 'category_name')}, c.slug AS category_slug
        FROM posts p LEFT JOIN post_categories c ON c.id = p.category_id
       WHERE ${whereSql}
-      ORDER BY p.published_at DESC
+      ORDER BY p.published_at DESC, p.id DESC
       LIMIT ? OFFSET ?`,
     [...params, limit, offset]
   );

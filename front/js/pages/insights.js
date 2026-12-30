@@ -19,20 +19,6 @@
     return html;
   }
 
-  function card(p) {
-    var img = p.cover_image
-      ? '<img src="' + AF.escape(p.cover_image) + '" alt="" loading="lazy" width="640" height="360">'
-      : '';
-    return '<article class="card post-card reveal">' +
-      '<div class="post-card__img">' + img + '</div>' +
-      '<div class="post-card__body">' +
-      '<div class="post-card__meta"><span>' + AF.escape(p.category_name || t('js.insights')) + '</span><time datetime="' + AF.escape(p.published_at) + '">' + AF.formatDate(p.published_at) + '</time></div>' +
-      '<h3>' + AF.escape(p.title) + '</h3>' +
-      '<p>' + AF.escape(p.excerpt || '') + '</p>' +
-      '<a class="link-arrow" href="post.html?slug=' + encodeURIComponent(p.slug) + '">' + t('js.read_more') + '</a>' +
-      '</div></article>';
-  }
-
   function renderPager(meta) {
     if (!pager) return;
     var pages = (meta && meta.pages) || 1;
@@ -50,7 +36,7 @@
     api.endpoints.posts({ page: state.page, limit: cfg.POSTS_PER_PAGE, category: state.category })
       .then(function (res) {
         var list = (res && res.data) || [];
-        grid.innerHTML = list.length ? list.map(card).join('') : '<p class="lead">' + t('js.no_posts') + '</p>';
+        grid.innerHTML = list.length ? list.map(function (p, i) { return AF.postCard(p, i); }).join('') : '<p class="lead">' + t('js.no_posts') + '</p>';
         renderPager(res && res.meta);
         AF.observeReveal(grid);
       })
