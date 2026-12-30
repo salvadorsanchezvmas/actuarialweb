@@ -36,7 +36,7 @@ router.post(
     await sessions.create(res, user, req);
     res.json({
       user: { id: user.id, name: user.name, email: user.email, role: user.role },
-      // admin/editor/uploader → SAW; clients → future client portal
+      // every current role enters SAW (each one sees only its own areas)
       redirect: ADMIN_ROLES.includes(user.role) ? env.adminUrl : '/',
     });
   })

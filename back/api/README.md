@@ -26,7 +26,7 @@ Se entra desde el login del sitio (`/login`). Según el rol del usuario:
 | `admin` | Todo, incluidos **Usuarios** y **Correos enviados** |
 | `editor` | Contenido, medios, textos, contactos y suscriptores (sin usuarios ni bitácora de correos) |
 | `uploader` | Solo el **Repositorio de archivos** (OneDrive): subir, eliminar y editar metadatos |
-| `client` | No entra al admin (reservado para un futuro portal de clientes) |
+| `client` | Los mismos permisos y funciones que `uploader` |
 
 **Sesión sin PHP:** al iniciar sesión la API crea una sesión en MySQL (`sessions`) y envía una cookie
 `af_session` `HttpOnly` + `SameSite=Strict` (+ `Secure` en producción) con un token aleatorio; en la base
@@ -54,9 +54,9 @@ Los apartados se definen en `src/admin/resources.js`: la API solo lee/escribe la
 el admin genera sus tablas y formularios a partir de la misma definición. Para agregar un campo nuevo:
 columna en `database/schema.sql` + entrada en `resources.js`.
 
-## Repositorio de archivos (rol `uploader`)
+## Repositorio de archivos (roles `uploader` y `client`)
 
-Usuarios con rol **`uploader`** solo ven **SAW › Repositorio de archivos**: suben imágenes y documentos
+Usuarios con rol **`uploader`** o **`client`** solo ven **SAW › Repositorio de archivos**: suben imágenes y documentos
 (JPG, PNG, WebP, GIF, PDF, DOCX, XLSX, PPTX, DOC, XLS, PPT, TXT, CSV; máx. `REPO_MAX_MB`), editan sus
 metadatos (nombre, título, descripción, etiquetas, categoría, idioma) y los eliminan. Admin y editor
 también lo ven; solo **admin** sincroniza y conecta OneDrive.
@@ -129,7 +129,7 @@ Todas aceptan `?lang=en|es` (o `Accept-Language`) y devuelven el contenido en es
 | GET/POST | `/r/:resource` | Listar (`page`, `q`, `sort`, `dir`, `filter[campo]`) / crear |
 | GET | `/r/:resource/export.csv` | Exportar CSV con los filtros activos |
 | GET/PUT/DELETE | `/r/:resource/:id` | Ver / editar / eliminar |
-| GET/POST | `/repository` | Repositorio: listar (`q`, `category`, `type`, `lang`) / subir (multipart `files` + metadatos) — también rol uploader |
+| GET/POST | `/repository` | Repositorio: listar (`q`, `category`, `type`, `lang`) / subir (multipart `files` + metadatos) — también roles uploader y client |
 | GET/PUT/DELETE | `/repository/:id` | Ver / editar metadatos / eliminar (también en OneDrive) |
 | GET | `/repository/:id/download` | Descarga (redirige al enlace temporal de OneDrive) |
 | GET | `/repository/status`, `/repository/categories` | Estado del almacenamiento y categorías |

@@ -1,7 +1,7 @@
 /**
  * Content admin (SAW) API — /api/admin/*
  * Requires an active SAW session. /me, /schema and /repository are open to
- * every SAW role (admin, editor, uploader); everything else needs a content
+ * every SAW role (admin, editor, uploader, client); everything else needs a content
  * role (admin, editor), and each resource adds its own list (e.g. users and
  * email_log are admin-only).
  */
@@ -98,7 +98,7 @@ router.get('/schema', (req, res) => {
   });
 });
 
-/* ---------- File repository (OneDrive) — also for the uploader role ---------- */
+/* ---------- File repository (OneDrive) — also for the uploader and client roles ---------- */
 router.use('/repository', requireRole(...ROLES.REPOSITORY), repository.router);
 
 /* ---------- From here on: website content roles only ---------- */

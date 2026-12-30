@@ -132,8 +132,8 @@
     'Agregar archivos': 'Add files', 'Arrastre los archivos aquí o': 'Drag files here or', 'elija desde su equipo': 'choose them from your computer',
     'Esta carpeta todavía no tiene archivos. Agréguelos abajo.': 'This folder has no files yet. Add them below.',
     'Ningún archivo coincide con la búsqueda.': 'No file matches the search.', 'Ninguna carpeta coincide con la búsqueda.': 'No folder matches the search.',
-    'Todavía no hay usuarios con carpeta. Cree usuarios con el rol «Carga de archivos» en Sistema › Usuarios.':
-      'There are no users with a folder yet. Create users with the “File upload” role in System › Users.',
+    'Todavía no hay usuarios con carpeta. Cree usuarios con el rol «Carga de archivos» o «Cliente» en Sistema › Usuarios.':
+      'There are no users with a folder yet. Create users with the “File upload” or “Client” role in System › Users.',
     'Verificando almacenamiento…': 'Checking storage…', 'Renombrar archivo': 'Rename file', 'Nombre del archivo': 'File name',
     'La extensión se conserva.': 'The extension is kept.', 'Archivo renombrado.': 'File renamed.', 'Eliminar archivo': 'Delete file',
     'Archivo eliminado.': 'File deleted.', '? Esta acción no se puede deshacer desde aquí.': '? This cannot be undone from here.', '¿Eliminar': 'Delete',

@@ -1,5 +1,5 @@
 /**
- * File repository — /api/admin/repository/* (roles admin, editor, uploader)
+ * File repository — /api/admin/repository/* (roles admin, editor, uploader, client)
  * plus the public OAuth callback for connecting a personal OneDrive.
  */
 const express = require('express');

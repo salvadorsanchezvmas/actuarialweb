@@ -1,5 +1,5 @@
 /**
- * File repository (images and documents) for the "uploader" role.
+ * File repository (images and documents) for the "uploader" and "client" roles.
  * Content lives in OneDrive (or local storage until it is configured);
  * MySQL keeps the searchable metadata: title, description, tags, category
  * (= OneDrive subfolder) and language.
@@ -112,7 +112,7 @@ const SELECT = `SELECT f.id, f.storage, f.folder, f.file_name, f.mime_type, f.si
 
 /* ---------- Who sees what ----------
    admin / editor see every file and where it is stored.
-   uploader only sees the files they uploaded, without storage details
+   uploader / client only see the files in their own folder, without storage details
    (OneDrive account, folder path, OneDrive links). */
 const seesAll = (user) => ROLES.REPOSITORY_ALL.includes(user.role);
 const ownScope = (user, alias) => (seesAll(user) ? { sql: '', params: [] } : { sql: `${alias}.uploaded_by = ?`, params: [user.id] });

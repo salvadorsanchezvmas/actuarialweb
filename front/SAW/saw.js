@@ -132,7 +132,7 @@
   function buildNav() {
     var repoLink = '<a href="#/repository" data-route="repository"><span class="saw-nav__icon">⇪</span>Repositorio de archivos</a>';
     var accountLink = '<a href="#/account" data-route="account"><span class="saw-nav__icon">☺</span>Mi cuenta</a>';
-    // Users (uploader role): only their files and their account
+    // Users (uploader and client roles): only their files and their account
     if (!state.features.content) {
       $('#saw-nav').innerHTML = '<div class="saw-nav__group">Mi espacio</div>' +
         '<a href="#/repository" data-route="repository"><span class="saw-nav__icon">▤</span>Mis archivos</a>' + accountLink;
@@ -1040,7 +1040,7 @@
   }
 
   /* ======================================================================
-     File repository (OneDrive) — roles admin, editor, uploader
+     File repository (OneDrive) — roles admin, editor, uploader, client
      ====================================================================== */
 
   function fileTypeBadge(f) {
@@ -1239,7 +1239,7 @@
         return '<a class="saw-folder" href="#/repository/u/' + f.id + '">' + FOLDER_ICON +
           '<span class="saw-folder__text" data-no-i18n><strong>' + esc(f.name) + '</strong><span>' + esc(f.email) + '</span></span>' +
           '<span class="saw-folder__count" title="' + formatSize(f.bytes) + '">' + f.files + '</span></a>';
-      }).join('') : '<p class="saw-empty">' + (q ? 'Ninguna carpeta coincide con la búsqueda.' : 'Todavía no hay usuarios con carpeta. Cree usuarios con el rol «Carga de archivos» en Sistema › Usuarios.') + '</p>';
+      }).join('') : '<p class="saw-empty">' + (q ? 'Ninguna carpeta coincide con la búsqueda.' : 'Todavía no hay usuarios con carpeta. Cree usuarios con el rol «Carga de archivos» o «Cliente» en Sistema › Usuarios.') + '</p>';
     }
     function load() {
       api('GET', '/admin/repository/folders').then(function (res) { all = res.data; render(($('[data-q]', root).value || '').trim().toLowerCase()); }).catch(errorToast);
