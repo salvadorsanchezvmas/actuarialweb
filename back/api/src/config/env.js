@@ -81,6 +81,7 @@ const env = {
     user: process.env.SMTP_USER,
     password: process.env.SMTP_PASSWORD,
     from: process.env.MAIL_FROM || 'Actuarial Factor <no-reply@actuarialfactor.com>',
+    replyTo: process.env.MAIL_REPLY_TO || '', // where answers go when the sender is a no-reply address
     notifyTo: list(process.env.MAIL_NOTIFY_TO),
     dryRun: bool(process.env.MAIL_DRY_RUN, false),
   },

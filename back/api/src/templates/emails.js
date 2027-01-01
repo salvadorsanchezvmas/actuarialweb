@@ -88,6 +88,7 @@ module.exports = {
   /** Internal notification: new consultation request (always English) */
   contactAdmin(c) {
     return {
+      replyTo: c.email, // "Reply" answers the client
       subject: `New consultation request — ${c.name} (${c.company})`,
       html: layout({
         title: 'New consultation request',

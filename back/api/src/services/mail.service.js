@@ -11,13 +11,15 @@ async function send(to, templateName, ...args) {
   const recipients = Array.isArray(to) ? to.filter(Boolean) : [to];
   if (!recipients.length) return false;
 
-  const { subject, html, text, headers } = templates[templateName](...args);
+  const { subject, html, text, headers, replyTo } = templates[templateName](...args);
   let status = 'sent';
   let error = null;
   let messageId = null;
 
   try {
-    const info = await transporter.sendMail({ from: env.mail.from, to: recipients.join(', '), subject, html, text, headers });
+    const info = await transporter.sendMail({
+      from: env.mail.from, replyTo: replyTo || env.mail.replyTo || undefined, to: recipients.join(', '), subject, html, text, headers,
+    });
     messageId = info.messageId || null;
     if (env.mail.dryRun) console.info(`[mail:dry-run] ${templateName} → ${recipients.join(', ')} | ${subject}`);
   } catch (err) {
